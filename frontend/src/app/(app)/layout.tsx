@@ -12,6 +12,8 @@ import {
   LogOut,
   CalendarDays,
   Plug,
+  Award,
+  MessageSquareHeart,
 } from "lucide-react";
 import { getMe } from "@/lib/api";
 import { Avatar } from "@/components/ui";
@@ -26,6 +28,9 @@ export default async function AppLayout({ children }: { children: React.ReactNod
     { href: "/tasks", label: "Tasks", icon: <ClipboardList className="h-4 w-4" /> },
     { href: "/tracker", label: "Monthly Tracker", icon: <Table2 className="h-4 w-4" /> },
     { href: "/team", label: "Team", icon: <Users className="h-4 w-4" /> },
+    { href: "/recognition", label: "Recognition", icon: <Award className="h-4 w-4" /> },
+    { href: "/feedback", label: "Feedback", icon: <MessageSquareHeart className="h-4 w-4" /> },
+    { href: "/wall", label: "Wall", icon: <Sparkles className="h-4 w-4" /> },
     { href: "/chat", label: "Copilot", icon: <Sparkles className="h-4 w-4" /> },
     { href: "/integrations", label: "Integrations", icon: <Plug className="h-4 w-4" /> },
     ...(manager

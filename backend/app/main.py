@@ -72,3 +72,12 @@ app.include_router(talking_points.router)
 
 from app.api import chat
 app.include_router(chat.router)
+
+from app.api import values
+app.include_router(values.router)
+
+from app.api import badges
+app.include_router(badges.router)
+
+from app.api import feedback
+app.include_router(feedback.router)

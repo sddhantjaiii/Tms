@@ -76,3 +76,64 @@
     @apply bg-white/10 text-white;
   }
 }
+
+.bdg {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  padding: 2px 7px;
+  border-radius: 12px;
+  font-size: 11px;
+  font-weight: 500;
+}
+.bdg-blue {
+  background: #e6f1fb;
+  color: #0c447c;
+}
+.bdg-teal {
+  background: #e1f5ee;
+  color: #085041;
+}
+.bdg-purple {
+  background: #eeedfe;
+  color: #3c3489;
+}
+.bdg-coral {
+  background: #faece7;
+  color: #712b13;
+}
+.bdg-amber {
+  background: #faeeda;
+  color: #633806;
+}
+.bdg-green {
+  background: #eaf3de;
+  color: #27500a;
+}
+
+@media (prefers-color-scheme: dark) {
+  .bdg-blue {
+    background: #042c53;
+    color: #b5d4f4;
+  }
+  .bdg-teal {
+    background: #04342c;
+    color: #9fe1cb;
+  }
+  .bdg-purple {
+    background: #26215c;
+    color: #cecbf6;
+  }
+  .bdg-coral {
+    background: #4a1b0c;
+    color: #f5c4b3;
+  }
+  .bdg-amber {
+    background: #412402;
+    color: #fac775;
+  }
+  .bdg-green {
+    background: #173404;
+    color: #c0dd97;
+  }
+}

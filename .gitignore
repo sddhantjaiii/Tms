@@ -19,3 +19,7 @@ tsconfig.tsbuildinfo
 # Playwright
 test-results/
 playwright-report/
+
+# Runtime / scheduler artifacts
+.claude/
+*.tsbuildinfo

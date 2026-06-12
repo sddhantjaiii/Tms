@@ -180,6 +180,12 @@ export type ApiNote = {
   body: string; noteDate: string; sharedWithManager: boolean; createdVia: string;
 };
 
+export type ApiValue = { id:string; key:string; label:string; icon:string; colorClass:string; tier:string; active:boolean; sortOrder:number };
+export type ApiAward = { id:string; fromUserId:string; fromUserName:string; toUserId:string; toUserName:string; valueId:string; valueKey:string; valueLabel:string; valueIcon:string; valueColorClass:string; note:string|null; evidence:{sourceType?:string;sourceId?:string;quote?:string}|null; status:string; visibility:string; source:string; createdAt:string; issuedAt:string|null };
+export type ApiFeedback = { id:string; toUserId:string; toUserName:string; projectId:string|null; type:string; ratings:Record<string,number>|null; body:string|null; anonymous:boolean; createdAt:string; fromUserId:string|null; fromUserName:string };
+export type ApiFeedbackRequest = { id:string; cycleLabel:string; requesterId:string; requesterName:string; targetId:string; targetName:string; kind:string; dueDate:string|null; status:string; createdAt:string };
+export type ApiLeaderboardRow = { userId:string; userName:string; count:number; byValue:Record<string,number> };
+
 // Status constants (mirrored from the backend models)
 export const MONTHLY_STATUSES = ["On Track", "Delayed", "At Risk", "Completed", "Not Started"] as const;
 export const TASK_STATUSES = ["Not Started", "In Progress", "Blocked", "Done"] as const;
