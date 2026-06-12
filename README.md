@@ -2,6 +2,27 @@
 
 A monolithic Next.js app that replaces the IT Team Performance Tracker spreadsheet. Deployed on Vercel, backed by Neon Postgres, signed in with Microsoft 365, with AI standup processing via AWS Bedrock (Claude).
 
+## Backend (FastAPI)
+
+The `backend/` directory contains a Python/FastAPI service that uses SQLAlchemy models and Alembic for database migrations.
+
+**Fresh database** (tests, Docker, staging):
+```bash
+cd backend
+.venv/bin/alembic upgrade head
+```
+This runs both migrations: the baseline (creates all 8 tables) and the pgvector extension.
+
+**Existing Neon database** (tables already created by Drizzle — production):
+```bash
+cd backend
+.venv/bin/alembic stamp d783a27e5e40   # mark baseline as already applied
+.venv/bin/alembic upgrade head          # applies only the pgvector extension migration
+```
+Baseline revision ID: `d783a27e5e40`
+
+---
+
 ## What it does
 
 **Sign-in: email + password, admin-managed.** The superadmin creates accounts (and sets/resets passwords) in Admin → Users; everyone can change their own password on their profile. Microsoft 365 sign-in + Teams transcript auto-fetch can be switched on later just by filling the Entra env vars — no code changes.
