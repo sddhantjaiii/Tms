@@ -3,7 +3,7 @@ A report must never read or write upward or sideways. Every assertion here is
 a release gate; extend this file in every later phase (private notes, briefs,
 rollups, RAG)."""
 import pytest
-from tests.conftest import login, seed_values
+from tests.conftest import login, seed_standups_for_util, seed_values
 
 
 @pytest.fixture
@@ -396,3 +396,147 @@ def test_saket_cannot_crud_values(client, seeded, db):
     res = client.post("/api/values", json={
         "key": "sneaky", "label": "Sneaky", "icon": "ti-bolt", "colorClass": "bdg-blue"})
     assert res.status_code == 403
+
+
+# ---------------------------------------------------------------------------
+# Phase 5 — Briefs, Rollups, Utilization extensions
+# ---------------------------------------------------------------------------
+
+@pytest.fixture
+def echo_brief(monkeypatch):
+    """Patch the brief agent so the persisted brief content IS the gathered
+    context_md — lets a test inspect EXACTLY what was gathered into Saket's
+    brief (so a foreign note leaking into the context is caught even if the
+    real agent would have paraphrased it away). No AWS is touched."""
+    from types import SimpleNamespace
+    seen: dict = {}
+
+    def fake(context_md: str, audience: str):
+        seen["context_md"] = context_md
+        seen["audience"] = audience
+        return SimpleNamespace(contentMd=context_md)
+
+    monkeypatch.setattr("app.services.brief_svc.write_brief", fake)
+    return seen
+
+
+def test_saket_brief_is_only_his_own_world(client, seeded, db, echo_brief):
+    """Saket refreshes his brief: it contains his own standup and NOTHING about
+    his peer shivam or his manager siddhant. A private note siddhant wrote about
+    shivam (shared up) must never appear in Saket's brief context or content."""
+    seed_standups_for_util(db, seeded)  # shivam + saket get morning standups today
+    secret = "SIDDHANT-PRIVATE-NOTE-ABOUT-SHIVAM-XYZ"
+    from app.db.models import PrivateNote
+    from app.services.dates import today_key
+    db.add(PrivateNote(author_id=seeded["siddhant"].id, subject_id=seeded["shivam"].id,
+                       body=secret, note_date=today_key(), shared_with_manager=True))
+    db.flush()
+
+    login(client, "saket")
+    r = client.post("/api/brief/refresh?kind=morning")
+    assert r.status_code == 200, r.text
+    body = r.json()
+    assert body["recipientId"] == str(seeded["saket"].id)
+
+    ctx = echo_brief["context_md"]
+    content = body["contentMd"]
+    # his own world is present…
+    assert "Helios" in ctx  # from saket's own seeded standup
+    assert echo_brief["audience"] == "individual contributor"  # manages no one
+    # …and no peer / manager data, no foreign note, no people-flags section
+    assert "Shivam" not in ctx and "Apollo migration" in ctx  # saket's own text only
+    assert "Shipped the billing API" not in ctx  # shivam's standup text
+    assert secret not in ctx and secret not in content
+    assert "People to watch" not in ctx
+
+
+def test_saket_cannot_read_another_users_brief(client, seeded, db, echo_brief):
+    """The brief endpoint is strictly self-scoped: there is no path for saket to
+    fetch siddhant's (or anyone's) cached brief — GET /api/brief returns only the
+    CALLER's brief, so even after siddhant has a brief, saket's GET is null/own."""
+    from app.db.models import Brief
+    from app.services.dates import today_key
+    # siddhant has a cached morning brief with sensitive content
+    db.add(Brief(recipient_id=seeded["siddhant"].id, brief_date=today_key(),
+                 kind="morning", content_md="SIDDHANT-ONLY-BRIEF-CONTENT",
+                 source_refs=[]))
+    db.flush()
+    login(client, "saket")
+    # saket has no brief of his own yet -> null, and never siddhant's content
+    g = client.get("/api/brief?kind=morning")
+    assert g.status_code == 200
+    assert g.json() is None
+    # there is no by-id / by-user brief route to leak another's brief
+    assert client.get(f"/api/brief?userId={seeded['siddhant'].id}").json() is None
+
+
+def test_saket_cannot_generate_or_approve_rollups(client, seeded, db):
+    """Saket manages no one: POST /api/rollups/generate is 403, and approving
+    a rollup he doesn't own is 403. He also can't list another manager's
+    rollups — GET /api/rollups returns only his own (empty) set."""
+    from app.db.models import Rollup
+    from app.services.dates import today_key
+    # siddhant owns a draft rollup
+    roll = Rollup(manager_id=seeded["siddhant"].id, roll_date=today_key(),
+                  kind="evening", summary_md="MANAGER-ROLLUP-SECRET", status="draft")
+    db.add(roll); db.flush()
+
+    login(client, "saket")
+    # generate -> 403 (not a manager)
+    assert client.post("/api/rollups/generate").status_code == 403
+    assert client.post("/api/rollups/generate?kind=evening").status_code == 403
+    # approve someone else's rollup -> 403 (not the owner)
+    assert client.post(f"/api/rollups/{roll.id}/approve").status_code == 403
+    assert client.post(f"/api/rollups/{roll.id}/approve",
+                       json={"summaryMd": "tampered"}).status_code == 403
+    # listing rollups never surfaces the manager's rollup
+    rows = client.get("/api/rollups").json()
+    assert rows == []
+    assert "MANAGER-ROLLUP-SECRET" not in str(rows)
+    # the manager's rollup is untouched (still a draft, summary intact)
+    db.refresh(roll)
+    assert roll.status == "draft" and roll.summary_md == "MANAGER-ROLLUP-SECRET"
+
+
+def test_saket_utilization_shows_only_himself(client, seeded, db):
+    """GET /api/utilization is self-or-manager-of scoped: saket can read his own,
+    but querying siddhant's (his manager) or shivam's (his peer) is 403."""
+    login(client, "saket")
+    # his own -> allowed
+    own = client.get(f"/api/utilization?userId={seeded['saket'].id}")
+    assert own.status_code == 200
+    assert own.json()["userId"] == str(seeded["saket"].id)
+    # upward (manager) and sideways (peer) -> 403
+    assert client.get(
+        f"/api/utilization?userId={seeded['siddhant'].id}").status_code == 403
+    assert client.get(
+        f"/api/utilization?userId={seeded['shivam'].id}").status_code == 403
+    # recompute is manager-only -> 403 for everyone, including himself
+    assert client.post(
+        f"/api/utilization/recompute?userId={seeded['shivam'].id}").status_code == 403
+    assert client.post(
+        f"/api/utilization/recompute?userId={seeded['saket'].id}").status_code == 403
+
+
+def test_people_flags_never_built_for_non_manager_saket(db, seeded):
+    """people_flags is strictly downward; for saket (manages no one) it is always
+    empty, so no teammate ever surfaces as a 'person to watch' to him — even when
+    that teammate has a long blocker streak."""
+    from app.db.models import Standup
+    from app.services.brief_svc import people_flags
+    from app.services.dates import today_key
+    from datetime import timedelta
+    today = today_key()
+    # shivam has a long recurring blocker streak that WOULD flag for a manager
+    # (use the evening slot so we never collide with the seeded morning standup)
+    for i in range(4):
+        db.add(Standup(user_id=seeded["shivam"].id, date=today - timedelta(days=i),
+                       kind="evening", yesterday="x", today="y",
+                       blockers="Waiting on the platform team to deploy"))
+    db.flush()
+    # saket gets nothing
+    assert people_flags(db, seeded["saket"]) == []
+    # and the flag would indeed fire for the real manager (proves the streak is real)
+    sid_flags = people_flags(db, seeded["siddhant"])
+    assert any(f["userId"] == str(seeded["shivam"].id)
+               and f["flag"] == "recurring_blocker" for f in sid_flags)
