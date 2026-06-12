@@ -42,3 +42,6 @@ app.include_router(audit.router)
 
 from app.api import admin
 app.include_router(admin.router)
+
+from app.api import assistant
+app.include_router(assistant.router)
