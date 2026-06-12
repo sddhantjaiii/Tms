@@ -1,0 +1,47 @@
+from fastapi import FastAPI
+from fastapi.middleware.cors import CORSMiddleware
+from app.core.config import get_settings
+
+app = FastAPI(title="Pulse API")
+
+app.add_middleware(
+    CORSMiddleware,
+    allow_origins=[get_settings().FRONTEND_ORIGIN],
+    allow_credentials=True,
+    allow_methods=["*"],
+    allow_headers=["*"],
+)
+
+@app.get("/api/health")
+def health():
+    return {"status": "ok"}
+
+from app.api import auth
+app.include_router(auth.router)
+
+from app.api import users
+app.include_router(users.router)
+
+from app.api import projects
+app.include_router(projects.router)
+
+from app.api import standups
+app.include_router(standups.router)
+
+from app.api import tasks
+app.include_router(tasks.router)
+
+from app.api import reviews
+app.include_router(reviews.router)
+
+from app.api import dashboard
+app.include_router(dashboard.router)
+
+from app.api import audit
+app.include_router(audit.router)
+
+from app.api import admin
+app.include_router(admin.router)
+
+from app.api import assistant
+app.include_router(assistant.router)

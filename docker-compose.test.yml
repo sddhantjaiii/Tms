@@ -1,0 +1,12 @@
+# Local end-to-end testing: run the full stack against the throwaway pgvector
+# container instead of Neon.
+#   docker compose -f docker-compose.yml -f docker-compose.test.yml --profile test up -d --build
+services:
+  backend:
+    environment:
+      DATABASE_URL: postgresql://postgres:test@db-test:5432/postgres
+      AUTH_SECRET: compose-test-secret-0123456789ab
+      SEED_ADMIN_PASSWORD: ChangeMe123!
+    depends_on: [db-test]
+  db-test:
+    profiles: []   # always on in the test stack

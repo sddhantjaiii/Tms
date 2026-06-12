@@ -1,0 +1,21 @@
+# Patterns without a leading slash match at any depth (root, frontend/, backend/)
+node_modules/
+.next/
+.env
+.env.local
+*.log
+.DS_Store
+**/drizzle/meta/
+.playwright-mcp/
+
+# Backend (Python)
+.venv/
+__pycache__/
+.pytest_cache/
+
+# TypeScript build cache
+tsconfig.tsbuildinfo
+
+# Playwright
+test-results/
+playwright-report/
