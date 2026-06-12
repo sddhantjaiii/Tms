@@ -3,7 +3,7 @@ A report must never read or write upward or sideways. Every assertion here is
 a release gate; extend this file in every later phase (private notes, briefs,
 rollups, RAG)."""
 import pytest
-from tests.conftest import login
+from tests.conftest import login, seed_values
 
 
 @pytest.fixture
@@ -296,3 +296,103 @@ def test_admin_author_note_about_own_manager_stays_hidden(client, seeded, db):
     login(client, "satish")  # satish is the subject AND siddhant's manager
     seen = client.get(f"/api/notes?subjectId={seeded['satish'].id}").json()
     assert all("ADMIN-LEAK-PROBE" not in (x.get("body") or "") for x in seen)
+
+
+# ---------------------------------------------------------------------------
+# Phase 4 — Recognition & Feedback extensions
+# ---------------------------------------------------------------------------
+
+def test_saket_sees_public_issued_awards_and_leaderboard(client, seeded, db):
+    """Public issued awards + the leaderboard are org-wide visible; saket also
+    sees his own awards."""
+    from app.db.models import BadgeAward
+    from app.db.models import utcnow
+    vals = seed_values(db)
+    # siddhant -> shivam, public issued (saket is NOT a party)
+    pub = BadgeAward(from_user_id=seeded["siddhant"].id, to_user_id=seeded["shivam"].id,
+                     value_id=vals["velocity"].id, status="issued", visibility="public",
+                     issued_at=utcnow())
+    # siddhant -> saket, public issued (saket IS the recipient)
+    mine = BadgeAward(from_user_id=seeded["siddhant"].id, to_user_id=seeded["saket"].id,
+                      value_id=vals["ownership"].id, status="issued", visibility="public",
+                      issued_at=utcnow())
+    db.add_all([pub, mine]); db.flush()
+    login(client, "saket")
+    ids = {a["id"] for a in client.get("/api/awards").json()}
+    assert str(pub.id) in ids and str(mine.id) in ids
+    board = client.get("/api/leaderboard").json()
+    assert any(r["userId"] == str(seeded["shivam"].id) for r in board)
+    assert any(r["userId"] == str(seeded["saket"].id) for r in board)
+
+
+def test_saket_cannot_see_private_award_he_is_not_party_to(client, seeded, db):
+    """A private award between siddhant and shivam must never reach saket."""
+    from app.db.models import BadgeAward
+    from app.db.models import utcnow
+    vals = seed_values(db)
+    priv = BadgeAward(from_user_id=seeded["siddhant"].id, to_user_id=seeded["shivam"].id,
+                      value_id=vals["people"].id, status="issued", visibility="private",
+                      issued_at=utcnow())
+    db.add(priv); db.flush()
+    login(client, "saket")
+    ids = {a["id"] for a in client.get("/api/awards").json()}
+    assert str(priv.id) not in ids
+
+
+def test_saket_cannot_decide_awards_and_has_no_pending(client, seeded, db):
+    """Saket manages no one: he can't decide a pending award and his
+    /awards/pending queue is empty (no awards await HIS approval)."""
+    from app.db.models import BadgeAward
+    vals = seed_values(db)
+    # a pending peer award to shivam — its approver is shivam's manager (siddhant)
+    pend = BadgeAward(from_user_id=seeded["paras"].id, to_user_id=seeded["shivam"].id,
+                      value_id=vals["velocity"].id, status="pending", visibility="public")
+    db.add(pend); db.flush()
+    login(client, "saket")
+    res = client.post(f"/api/awards/{pend.id}/decision", json={"approve": True})
+    assert res.status_code == 403
+    assert client.get("/api/awards/pending").json() == []
+
+
+def test_saket_sees_anonymous_feedback_author_as_masked(client, seeded, db):
+    """An anonymous feedback about saket shows fromUserName 'Anonymous' (and a null
+    fromUserId) to saket AND to his manager siddhant; an admin can unmask via
+    /author, but saket (non-admin) gets 403 there."""
+    from app.db.models import Feedback
+    f = Feedback(from_user_id=seeded["shivam"].id, to_user_id=seeded["saket"].id,
+                 type="peer", body="great teammate", anonymous=True)
+    db.add(f); db.flush()
+    # saket (recipient) sees the masked author
+    login(client, "saket")
+    received = client.get("/api/feedback?box=received").json()
+    row = next(r for r in received if r["id"] == str(f.id))
+    assert row["fromUserName"] == "Anonymous" and row["fromUserId"] is None
+    # saket can't unmask
+    assert client.get(f"/api/feedback/{f.id}/author").status_code == 403
+    # siddhant (saket's manager) also sees the masked author
+    login(client, "siddhant")
+    mgr_view = client.get("/api/feedback?box=received").json()
+    row = next(r for r in mgr_view if r["id"] == str(f.id))
+    assert row["fromUserName"] == "Anonymous" and row["fromUserId"] is None
+    # an admin can unmask
+    seeded["siddhant"].is_admin = True; db.flush()
+    login(client, "siddhant")
+    author = client.get(f"/api/feedback/{f.id}/author").json()
+    assert author["fromUserName"] == "Shivam"
+    assert author["fromUserId"] == str(seeded["shivam"].id)
+
+
+def test_saket_cannot_award_himself(client, seeded, db):
+    vals = seed_values(db)
+    login(client, "saket")
+    res = client.post("/api/awards", json={
+        "toUserId": str(seeded["saket"].id), "valueId": str(vals["velocity"].id)})
+    assert res.status_code == 400
+
+
+def test_saket_cannot_crud_values(client, seeded, db):
+    seed_values(db)
+    login(client, "saket")
+    res = client.post("/api/values", json={
+        "key": "sneaky", "label": "Sneaky", "icon": "ti-bolt", "colorClass": "bdg-blue"})
+    assert res.status_code == 403

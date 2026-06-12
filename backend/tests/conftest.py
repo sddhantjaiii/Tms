@@ -86,3 +86,26 @@ def login(client, name: str):
                       json={"email": f"{name}@klypup.com", "password": f"pw-{name}"})
     assert res.status_code == 200, res.text
     return client
+
+
+_SEED_VALUES = [
+    ("customer_first", "Customer first", "ti-heart", "bdg-blue", "standard"),
+    ("velocity", "Velocity", "ti-rocket", "bdg-teal", "standard"),
+    ("ownership", "Ownership", "ti-shield-check", "bdg-purple", "standard"),
+    ("people", "People", "ti-users", "bdg-coral", "standard"),
+    ("be_bold", "Be bold", "ti-bolt", "bdg-amber", "leadership"),
+    ("community", "Community", "ti-plant-2", "bdg-green", "standard"),
+]
+
+
+def seed_values(db) -> dict[str, "models.CompanyValue"]:
+    """Plain importable helper (NOT a fixture): inserts the 6 company values and
+    returns {key: CompanyValue}. Tests call this directly."""
+    out = {}
+    for i, (key, label, icon, color, tier) in enumerate(_SEED_VALUES):
+        v = models.CompanyValue(key=key, label=label, icon=icon, color_class=color,
+                                tier=tier, active=True, sort_order=i)
+        db.add(v)
+        out[key] = v
+    db.flush()
+    return out

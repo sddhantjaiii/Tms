@@ -1,6 +1,6 @@
 "use client";
 import { useState, useRef, useEffect } from "react";
-import { Loader2, Send, Sparkles, Wrench } from "lucide-react";
+import { Award, Loader2, Send, Sparkles, Wrench } from "lucide-react";
 
 type Msg = { role: "user" | "assistant"; content: string; toolCalls?: { tool: string; summary: string }[] };
 
@@ -58,7 +58,7 @@ export function CopilotChat() {
                 <div className="mb-2 space-y-1">
                   {m.toolCalls.map((tc, j) => (
                     <div key={j} className="inline-flex items-center gap-1.5 rounded-md bg-brand-50 px-2 py-1 text-[11px] font-medium text-brand-700">
-                      <Wrench className="h-3 w-3" /> {tc.summary}
+                      {tc.tool === "award_badge" ? <Award className="h-3 w-3" /> : <Wrench className="h-3 w-3" />} {tc.summary}
                     </div>
                   ))}
                 </div>

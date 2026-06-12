@@ -228,6 +228,18 @@ def _apply_approval(db: Session, me: User, p: AiProposal):
                 db.add(Project(name=name, description=payload.get("description"),
                                owner_id=p.user_id))
         # if name missing or already exists, approving just resolves the proposal
+    elif p.kind == "badge_suggestion":
+        import app.services.recognition
+        from app.db.models import CompanyValue
+        value = db.execute(select(CompanyValue)
+                           .where(CompanyValue.key == payload.get("valueKey"))).scalar_one_or_none()
+        if not value:
+            p.status = "approved"; p.reviewed_by_id = me.id; p.reviewed_at = utcnow()
+            return
+        app.services.recognition.create_award(
+            db, me, p.user_id, value, payload.get("note"), "public", source="ai",
+            evidence={"sourceType": "transcript", "sourceId": str(t.id),
+                      "quote": payload.get("evidenceQuote")})
     else:  # new_task, or unmatched task_update
         db.add(Task(
             user_id=p.user_id, month=month,

@@ -4,9 +4,24 @@ from datetime import date
 from sqlalchemy import select
 from app.core.security import hash_password
 from app.db.base import SessionLocal
-from app.db.models import MonthlyReview, Project, Task, User
+from app.db.models import CompanyValue, MonthlyReview, Project, Task, User
 
 MONTH = date(2026, 6, 1)
+
+VALUES: list[dict] = [
+    {"key": "customer_first", "label": "Customer first", "icon": "ti-heart",
+     "colorClass": "bdg-blue", "tier": "standard"},
+    {"key": "velocity", "label": "Velocity", "icon": "ti-rocket",
+     "colorClass": "bdg-teal", "tier": "standard"},
+    {"key": "ownership", "label": "Ownership", "icon": "ti-shield-check",
+     "colorClass": "bdg-purple", "tier": "standard"},
+    {"key": "people", "label": "People", "icon": "ti-users",
+     "colorClass": "bdg-coral", "tier": "standard"},
+    {"key": "be_bold", "label": "Be bold", "icon": "ti-bolt",
+     "colorClass": "bdg-amber", "tier": "leadership"},
+    {"key": "community", "label": "Community", "icon": "ti-plant-2",
+     "colorClass": "bdg-green", "tier": "standard"},
+]
 
 PROJECTS: list[dict] = [
     {"name": "Infrastructure / Cloud", "description": "Cloud architecture, CI/CD, environments"},
@@ -140,6 +155,17 @@ MEMBERS: list[dict] = [
 ]
 
 
+def seed_values(db) -> None:
+    """Insert the 6 company values. Idempotent — skips if any CompanyValue exists."""
+    if db.execute(select(CompanyValue.id).limit(1)).first():
+        return
+    for i, v in enumerate(VALUES):
+        db.add(CompanyValue(key=v["key"], label=v["label"], icon=v["icon"],
+                            color_class=v["colorClass"], tier=v["tier"],
+                            active=True, sort_order=i))
+    db.flush()
+
+
 def main() -> None:
     db = SessionLocal()
     if db.execute(select(User.id).limit(1)).first():
@@ -153,6 +179,9 @@ def main() -> None:
         db.add(row)
         projects[p["name"]] = row
     db.flush()
+
+    print("Seeding company values…")
+    seed_values(db)
 
     print("Seeding users…")
     admin_hash = hash_password(os.environ.get("SEED_ADMIN_PASSWORD", "ChangeMe123!"))

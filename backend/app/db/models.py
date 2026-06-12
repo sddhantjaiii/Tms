@@ -330,5 +330,96 @@ class ChatMessage(Base):
     __table_args__ = (Index("chatmsg_session_idx", "session_id", "created_at"),)
 
 
+class CompanyValue(Base):
+    __tablename__ = "company_values"
+    id: Mapped[uuid.UUID] = uuid_pk()
+    key: Mapped[str] = mapped_column(Text, nullable=False)
+    label: Mapped[str] = mapped_column(Text, nullable=False)
+    icon: Mapped[str] = mapped_column(Text, nullable=False)          # tabler icon name, e.g. "ti-heart"
+    color_class: Mapped[str] = mapped_column(Text, nullable=False)   # e.g. "bdg-blue"
+    tier: Mapped[str] = mapped_column(Text, nullable=False, default="standard",
+                                      server_default="standard")     # standard | leadership
+    active: Mapped[bool] = mapped_column(Boolean, nullable=False, default=True,
+                                         server_default=text("true"))
+    sort_order: Mapped[int] = mapped_column(Integer, nullable=False, default=0,
+                                            server_default=text("0"))
+    created_at: Mapped[datetime] = mapped_column(DateTime, nullable=False,
+                                                 default=utcnow, server_default=text("now()"))
+    __table_args__ = (UniqueConstraint("key", name="company_values_key_idx"),)
+
+
+class BadgeAward(Base):
+    __tablename__ = "badge_awards"
+    id: Mapped[uuid.UUID] = uuid_pk()
+    from_user_id: Mapped[uuid.UUID] = mapped_column(
+        UUID(as_uuid=True), ForeignKey("users.id", ondelete="CASCADE"), nullable=False)
+    to_user_id: Mapped[uuid.UUID] = mapped_column(
+        UUID(as_uuid=True), ForeignKey("users.id", ondelete="CASCADE"), nullable=False)
+    value_id: Mapped[uuid.UUID] = mapped_column(
+        UUID(as_uuid=True), ForeignKey("company_values.id", ondelete="CASCADE"), nullable=False)
+    note: Mapped[str | None] = mapped_column(Text)
+    evidence: Mapped[dict | None] = mapped_column(JSONB)  # {sourceType, sourceId, quote}
+    status: Mapped[str] = mapped_column(Text, nullable=False, default="issued",
+                                        server_default="issued")  # pending|approved|rejected|issued
+    visibility: Mapped[str] = mapped_column(Text, nullable=False, default="public",
+                                            server_default="public")  # public|private
+    source: Mapped[str] = mapped_column(Text, nullable=False, default="manual",
+                                        server_default="manual")  # manual|ai|copilot
+    approved_by_id: Mapped[uuid.UUID | None] = mapped_column(UUID(as_uuid=True))
+    created_at: Mapped[datetime] = mapped_column(DateTime, nullable=False,
+                                                 default=utcnow, server_default=text("now()"))
+    issued_at: Mapped[datetime | None] = mapped_column(DateTime)
+    from_user: Mapped[User] = relationship(foreign_keys=[from_user_id])
+    to_user: Mapped[User] = relationship(foreign_keys=[to_user_id])
+    value: Mapped["CompanyValue"] = relationship()
+    __table_args__ = (Index("awards_to_status_idx", "to_user_id", "status"),
+                      Index("awards_status_idx", "status"))
+
+
+class Feedback(Base):
+    __tablename__ = "feedback"
+    id: Mapped[uuid.UUID] = uuid_pk()
+    from_user_id: Mapped[uuid.UUID] = mapped_column(
+        UUID(as_uuid=True), ForeignKey("users.id", ondelete="CASCADE"), nullable=False)
+    to_user_id: Mapped[uuid.UUID] = mapped_column(
+        UUID(as_uuid=True), ForeignKey("users.id", ondelete="CASCADE"), nullable=False)
+    project_id: Mapped[uuid.UUID | None] = mapped_column(
+        UUID(as_uuid=True), ForeignKey("projects.id", ondelete="SET NULL"))
+    type: Mapped[str] = mapped_column(Text, nullable=False)  # top_down|peer|upward|kudos
+    ratings: Mapped[dict | None] = mapped_column(JSONB)       # {valueKey: 1..5}
+    body: Mapped[str | None] = mapped_column(Text)
+    anonymous: Mapped[bool] = mapped_column(Boolean, nullable=False, default=False,
+                                            server_default=text("false"))
+    created_at: Mapped[datetime] = mapped_column(DateTime, nullable=False,
+                                                 default=utcnow, server_default=text("now()"))
+    from_user: Mapped[User] = relationship(foreign_keys=[from_user_id])
+    to_user: Mapped[User] = relationship(foreign_keys=[to_user_id])
+    __table_args__ = (Index("feedback_to_type_idx", "to_user_id", "type"),)
+
+
+class FeedbackRequest(Base):
+    __tablename__ = "feedback_requests"
+    id: Mapped[uuid.UUID] = uuid_pk()
+    cycle_label: Mapped[str] = mapped_column(Text, nullable=False)
+    requester_id: Mapped[uuid.UUID] = mapped_column(
+        UUID(as_uuid=True), ForeignKey("users.id", ondelete="CASCADE"), nullable=False)
+    target_id: Mapped[uuid.UUID] = mapped_column(
+        UUID(as_uuid=True), ForeignKey("users.id", ondelete="CASCADE"), nullable=False)
+    kind: Mapped[str] = mapped_column(Text, nullable=False)  # upward|peer
+    due_date: Mapped[date | None] = mapped_column(Date)
+    status: Mapped[str] = mapped_column(Text, nullable=False, default="pending",
+                                        server_default="pending")  # pending|submitted
+    created_at: Mapped[datetime] = mapped_column(DateTime, nullable=False,
+                                                 default=utcnow, server_default=text("now()"))
+    requester: Mapped[User] = relationship(foreign_keys=[requester_id])
+    target: Mapped[User] = relationship(foreign_keys=[target_id])
+    __table_args__ = (Index("freq_target_status_idx", "target_id", "status"),)
+
+
+FEEDBACK_TYPES = ["top_down", "peer", "upward", "kudos"]
+VALUE_TIERS = ["standard", "leadership"]
+AWARD_STATUSES = ["pending", "approved", "rejected", "issued"]
+
+
 MONTHLY_STATUSES = ["On Track", "Delayed", "At Risk", "Completed", "Not Started"]
 TASK_STATUSES = ["Not Started", "In Progress", "Blocked", "Done"]

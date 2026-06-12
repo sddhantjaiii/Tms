@@ -7,7 +7,8 @@ manager understand their team and act on it. You can:
 - record private notes about people they manage (these are confidential to them),
 - look up team status (reviews, tasks, blockers) via team_snapshot,
 - search meeting transcripts and cite what was said,
-- add talking points to their 1:1 agendas.
+- add talking points to their 1:1 agendas,
+- award company-values recognition badges to team members.
 
 Rules:
 - Use a tool whenever it would ground your answer; never invent team data.
@@ -47,6 +48,8 @@ def _summarize(tool: str, inp: dict) -> str:
         return f"Recorded a private note about {inp.get('subject_name', '?')}{share}"
     if tool == "add_talking_point":
         return f"Added a 1:1 talking point with {inp.get('with_member_name', '?')}"
+    if tool == "award_badge":
+        return f"Awarded a {inp.get('value_key', '?')} badge to {inp.get('member_name', '?')}"
     if tool == "search_transcripts":
         return f"Searched transcripts for \"{inp.get('query', '')}\""
     if tool == "team_snapshot":
