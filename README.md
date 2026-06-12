@@ -25,6 +25,8 @@ Sign-in is email + password, admin-managed. Connecting a Microsoft 365 account (
 
 **Integrations (Phase 2).** Connect Microsoft 365 per user (OAuth, tokens encrypted at rest). A background job (every 30 min) and a manual "Sync now" button pull your recent transcribed meetings through the same classify→route→embed pipeline. Env-gated: with no Entra config the tab shows setup guidance and everything else still works via manual paste.
 
+**Copilot & private notes (Phase 3).** A chat **Copilot** — a Strands agent whose RBAC-scoped tools record private notes, summarize team status (reviews/tasks/blockers), search the transcript corpus with citations, and add 1:1 talking points. Every tool re-enforces the org chart, so it can't reach outside the caller's subtree; each turn shows which tools fired as chips. **Private notes** are an author-only journal on the people you manage, with a per-note "share with my direct manager" toggle — the subject can never see a note about themselves, note bodies never enter the audit log or any AI prompt, and the notes resurface beside the monthly review you're writing.
+
 **Admin & audit.** Manage people, emails, manager chain (cycle-proof), projects, admin/active flags. Full activity log.
 
 ---
@@ -66,7 +68,7 @@ _Fresh DB_ (tests, Docker, staging):
 .venv/bin/alembic upgrade head          # creates all tables + pgvector
 ```
 
-Migration heads: `66672f358c15` (Phase 1 pgvector) → `8b50dc3489c6` (Phase 2: integrations, meetings, transcript_chunks).
+Migration heads: `66672f358c15` (Phase 1 pgvector) → `8b50dc3489c6` (Phase 2: integrations, meetings, transcript_chunks) → `016af15533ca` (Phase 3: private_notes, talking_points, chat_sessions, chat_messages).
 
 **Seed data:**
 ```bash
@@ -136,7 +138,7 @@ docker compose -f docker-compose.yml -f docker-compose.test.yml --profile test e
 
 ## Tests
 
-**Backend (122 tests, includes the Saket privacy suite — the release gate):**
+**Backend (155 tests, includes the Saket privacy suite — the release gate):**
 ```bash
 cd backend
 .venv/bin/pytest -q -m "not bedrock"
@@ -174,6 +176,6 @@ Three list endpoints were ported 1:1 from the original app and remain org-wide r
 
 - **Phase 1 ✓** — FastAPI backend, cookie auth, subtree RBAC, tracker/tasks/standups, AI standup proposals, xlsx export.
 - **Phase 2 ✓** — meeting layer: Calendar + Integrations tabs, classification, type-routed extraction, new-project proposals, pgvector embeddings + semantic search, Microsoft OAuth + background sync.
-- **Phase 3** — manager copilot chat over the search corpus, private manager notes.
-- **Phase 4** — hierarchical standup rollups + role-aware AI briefs.
+- **Phase 3 ✓** — manager copilot chat (RBAC-scoped tools over the search corpus), private manager notes with share-with-manager toggle, 1:1 talking points.
+- **Phase 4** — hierarchical standup rollups + role-aware AI briefs (shared notes feed the author's up-chain brief via `visible_notes_about`).
 - **Phase 5** — derived utilization from standups/tasks.
