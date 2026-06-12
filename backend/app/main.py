@@ -81,3 +81,15 @@ app.include_router(badges.router)
 
 from app.api import feedback
 app.include_router(feedback.router)
+
+from app.api import briefs
+app.include_router(briefs.router)
+
+from app.api import rollups
+app.include_router(rollups.router)
+
+from app.api import utilization
+app.include_router(utilization.router)
+
+from app.api import calendar
+app.include_router(calendar.router)

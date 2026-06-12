@@ -181,6 +181,11 @@ export type ApiFeedback = { id:string; toUserId:string; toUserName:string; proje
 export type ApiFeedbackRequest = { id:string; cycleLabel:string; requesterId:string; requesterName:string; targetId:string; targetName:string; kind:string; dueDate:string|null; status:string; createdAt:string };
 export type ApiLeaderboardRow = { userId:string; userName:string; count:number; byValue:Record<string,number> };
 
+export type ApiBrief = { id:string; recipientId:string; briefDate:string; kind:string; contentMd:string; sourceRefs:{entity:string;entityId:string;label:string}[]|null; generatedAt:string };
+export type ApiRollup = { id:string; managerId:string; rollDate:string; kind:string; summaryMd:string; sourceStandupIds:string[]|null; status:string; approvedAt:string|null; createdAt:string };
+export type ApiUtilization = { userId:string; month:string; derivedPct:number|null; manual:boolean; manualPct:number; byProject:{projectName:string;effortPct:number;rationale:string|null}[]; };
+export type ApiCalendarDay = { date:string; meetings:ApiMeeting[] };
+
 // Status constants (mirrored from the backend models)
 export const MONTHLY_STATUSES = ["On Track", "Delayed", "At Risk", "Completed", "Not Started"] as const;
 export const TASK_STATUSES = ["Not Started", "In Progress", "Blocked", "Done"] as const;
