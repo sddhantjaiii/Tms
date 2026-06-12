@@ -10,7 +10,7 @@ TEST_URL = os.environ.get(
     "TEST_DATABASE_URL", "postgresql+psycopg://postgres:test@localhost:5433/postgres"
 )
 os.environ["DATABASE_URL"] = TEST_URL
-os.environ["AUTH_SECRET"] = "test-secret"
+os.environ["AUTH_SECRET"] = "test-secret-0123456789-0123456789ab"  # ≥32 bytes (RFC 7518)
 
 from app.db.base import Base  # noqa: E402
 from app.db import models  # noqa: E402
@@ -31,12 +31,14 @@ def engine():
 def db(engine):
     conn = engine.connect()
     tx = conn.begin()
-    Session = sessionmaker(bind=conn)
+    Session = sessionmaker(bind=conn, expire_on_commit=False, autoflush=False)
     session = Session()
     yield session
-    session.close()
-    tx.rollback()
-    conn.close()
+    try:
+        session.close()
+    finally:
+        tx.rollback()
+        conn.close()
 
 
 def _hash(pw: str) -> str:
@@ -59,19 +61,24 @@ def org(db):
         return u
     mk("priti"); mk("satish", "priti"); mk("siddhant", "satish", admin=False)
     mk("shivam", "siddhant"); mk("saket", "siddhant"); mk("paras", "siddhant")
-    db.commit()
+    # flush, not commit: the outer per-test transaction is rolled back in teardown;
+    # data is visible to this session/connection only (API calls share it via the
+    # get_db override below).
+    db.flush()
     return users
 
 
 @pytest.fixture
 def client(db):
+    # app.core.deps is created in Task 8; only tests that request `client`
+    # touch this import.
     from app.main import app
     from app.core.deps import get_db
 
     app.dependency_overrides[get_db] = lambda: db
     with TestClient(app) as c:
         yield c
-    app.dependency_overrides.clear()
+    app.dependency_overrides.pop(get_db, None)
 
 
 def login(client, name: str):
