@@ -102,15 +102,24 @@ def list_requests(box: str = "incoming", db: Session = Depends(get_db),
     return [request_out(r) for r in rows]
 
 
+REQUEST_STATUSES = {"pending", "submitted", "cancelled"}
+
+
 @router.patch("/feedback/requests/{request_id}")
 def update_request(request_id: uuid.UUID, body: RequestPatch, db: Session = Depends(get_db),
                    me: User = Depends(get_current_user)):
     r = db.get(FeedbackRequest, request_id)
     if not r:
         raise HTTPException(404, "Not found")
-    # only the target can mark a request submitted
+    if body.status not in REQUEST_STATUSES:
+        raise HTTPException(400, "Invalid status")
+    # only a party to the request may touch it (a third party must not flip it)
+    if me.id not in (r.requester_id, r.target_id) and not me.is_admin:
+        raise HTTPException(403, "Not allowed")
     if body.status == "submitted" and r.target_id != me.id:
         raise HTTPException(403, "Only the target can submit a feedback request")
+    if body.status == "cancelled" and r.requester_id != me.id and not me.is_admin:
+        raise HTTPException(403, "Only the requester can cancel")
     r.status = body.status
     db.commit()
     db.refresh(r, attribute_names=["requester", "target"])

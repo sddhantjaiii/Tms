@@ -108,3 +108,15 @@ def test_only_target_can_submit_request(client, org):
     # requester (not the target) cannot mark submitted
     assert client.patch(f"/api/feedback/requests/{rid}",
                         json={"status": "submitted"}).status_code == 403
+
+
+def test_third_party_cannot_touch_request(client, org, db):
+    login(client, "siddhant")
+    rid = client.post("/api/feedback/requests", json={
+        "targetId": str(org["shivam"].id), "kind": "upward",
+        "cycleLabel": "Q2"}).json()["id"]
+    # saket is neither requester nor target → must not flip it
+    login(client, "saket")
+    assert client.patch(f"/api/feedback/requests/{rid}", json={"status": "submitted"}).status_code == 403
+    assert client.patch(f"/api/feedback/requests/{rid}", json={"status": "cancelled"}).status_code == 403
+    assert client.patch(f"/api/feedback/requests/{rid}", json={"status": "bogus"}).status_code in (400, 403)
