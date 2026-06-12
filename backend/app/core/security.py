@@ -20,8 +20,11 @@ def verify_password(password: str, password_hash: str) -> bool:
 
 def create_session_token(user_id: str, ttl: timedelta | None = None) -> str:
     s = get_settings()
-    exp = datetime.now(timezone.utc) + (ttl or timedelta(days=s.SESSION_TTL_DAYS))
-    return jwt.encode({"sub": user_id, "exp": exp}, s.AUTH_SECRET, algorithm="HS256")
+    now = datetime.now(timezone.utc)
+    exp = now + (ttl or timedelta(days=s.SESSION_TTL_DAYS))
+    # iat enables future "revoke sessions issued before X" without a schema change
+    return jwt.encode({"sub": user_id, "exp": exp, "iat": now},
+                      s.AUTH_SECRET, algorithm="HS256")
 
 
 def decode_session_token(token: str) -> str | None:

@@ -14,6 +14,10 @@ from app.services.audit import log_audit
 
 router = APIRouter(prefix="/api", tags=["auth"])
 
+# bcrypt always runs on login, even for unknown emails, so response timing
+# can't reveal whether an account exists
+_DUMMY_HASH = hash_password("pulse-timing-pad")
+
 
 class LoginIn(BaseModel):
     email: str
@@ -47,8 +51,11 @@ def _me_payload(db: Session, me: User) -> MeResponse:
 def login(body: LoginIn, response: Response, db: Session = Depends(get_db)) -> MeResponse:
     email = body.email.lower().strip()
     user = db.execute(select(User).where(User.email == email)).scalar_one_or_none()
-    if not user or not user.password_hash or not user.active \
-            or not verify_password(body.password, user.password_hash):
+    pwd_ok = verify_password(
+        body.password,
+        user.password_hash if user and user.password_hash else _DUMMY_HASH,
+    )
+    if not user or not user.password_hash or not user.active or not pwd_ok:
         raise HTTPException(401, "Wrong email or password")
     _set_cookie(response, create_session_token(str(user.id)))
     return _me_payload(db, user)
@@ -56,7 +63,7 @@ def login(body: LoginIn, response: Response, db: Session = Depends(get_db)) -> M
 
 @router.post("/auth/logout")
 def logout(response: Response):
-    response.delete_cookie(COOKIE_NAME, path="/")
+    response.delete_cookie(COOKIE_NAME, path="/", httponly=True, samesite="lax")
     return {"ok": True}
 
 
@@ -66,7 +73,8 @@ def me(db: Session = Depends(get_db), me: User = Depends(get_current_user)) -> M
 
 
 @router.post("/me/password")
-def change_password(body: PasswordIn, db: Session = Depends(get_db),
+def change_password(body: PasswordIn, response: Response,
+                    db: Session = Depends(get_db),
                     me: User = Depends(get_current_user)):
     if len(body.newPassword) < 8:
         raise HTTPException(400, "New password must be at least 8 characters")
@@ -74,5 +82,7 @@ def change_password(body: PasswordIn, db: Session = Depends(get_db),
         raise HTTPException(400, "Current password is incorrect")
     me.password_hash = hash_password(body.newPassword)
     db.commit()
+    # rotate the session so a cookie stolen before the change can't ride out its TTL
+    _set_cookie(response, create_session_token(str(me.id)))
     log_audit(db, actor=me, action="user.password_change", entity="user", entity_id=str(me.id))
     return {"ok": True}

@@ -45,3 +45,15 @@ def test_short_new_password_400(client, org):
     res = client.post("/api/me/password",
                       json={"currentPassword": "pw-saket", "newPassword": "short"})
     assert res.status_code == 400
+
+
+def test_me_with_tampered_token_401(client, org):
+    login(client, "saket")
+    client.cookies.set("pulse_session", "garbage-token")
+    assert client.get("/api/me").status_code == 401
+
+
+def test_logout_clears_session(client, org):
+    login(client, "saket")
+    client.post("/api/auth/logout")
+    assert client.get("/api/me").status_code == 401
