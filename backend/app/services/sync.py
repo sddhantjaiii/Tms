@@ -1,5 +1,6 @@
-from datetime import datetime
+from datetime import datetime, timezone
 from sqlalchemy import select
+from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session
 from app.core.config import get_settings
 from app.core.crypto import decrypt, encrypt
@@ -22,6 +23,7 @@ def _valid_token(db: Session, integ: Integration) -> str | None:
                                   s.AUTH_MICROSOFT_ENTRA_ID_SECRET, refresh)
     except Exception:
         integ.status = "error"
+        db.commit()  # persist the error flag so it's visible operationally
         return None
     from datetime import timedelta
     integ.access_token_enc = encrypt(tok["access_token"])
@@ -52,10 +54,16 @@ def sync_user(db: Session, user: User, days: int = 3) -> dict:
         raw = graph.fetch_transcript_text(token, it["meetingId"], it["transcriptId"])
         if not raw.strip():
             continue
-        starts = datetime.fromisoformat(it["start"].replace("Z", "+00:00")).replace(tzinfo=None)
-        ingest_transcript(db, owner=user, raw_text=raw, subject=it["subject"],
-                          meeting_date=starts.date(), source="graph",
-                          graph_event_id=it["meetingId"], starts_at=starts)
-        ingested += 1
-    db.commit()
+        # normalize to naive UTC (Graph sends Z, but offset suffixes must convert too)
+        starts = datetime.fromisoformat(
+            it["start"].replace("Z", "+00:00")).astimezone(timezone.utc).replace(tzinfo=None)
+        try:
+            ingest_transcript(db, owner=user, raw_text=raw, subject=it["subject"],
+                              meeting_date=starts.date(), source="graph",
+                              graph_event_id=it["meetingId"], starts_at=starts)
+            db.commit()
+            ingested += 1
+        except IntegrityError:
+            # a concurrent sync (manual + scheduled) already ingested this meeting
+            db.rollback()
     return {"ingested": ingested}
