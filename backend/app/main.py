@@ -33,3 +33,9 @@ app.include_router(tasks.router)
 
 from app.api import reviews
 app.include_router(reviews.router)
+
+from app.api import dashboard
+app.include_router(dashboard.router)
+
+from app.api import audit
+app.include_router(audit.router)
