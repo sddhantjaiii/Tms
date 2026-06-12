@@ -170,11 +170,6 @@ export type ApiMeeting = {
   classification: string | null; hasTranscript: boolean; transcriptId: string | null;
   source: string; status: string;
 };
-export type ApiSearchHit = {
-  transcriptId: string; chunkIdx: number; text: string;
-  subject: string | null; meetingDate: string;
-};
-
 export type ApiNote = {
   id: string; subjectId: string; authorId: string; authorName: string;
   body: string; noteDate: string; sharedWithManager: boolean; createdVia: string;
