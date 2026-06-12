@@ -12,10 +12,22 @@ class Settings(BaseSettings):
     AUTH_SECRET: str
     AWS_REGION: str = "ap-southeast-1"
     BEDROCK_MODEL_ID: str = "global.anthropic.claude-sonnet-4-5-20250929-v1:0"
+    BEDROCK_EMBED_REGION: str = "ap-south-1"  # Titan not in ap-southeast-1
+    BEDROCK_EMBED_MODEL_ID: str = "amazon.titan-embed-text-v2:0"
+    # Microsoft Entra (optional — Integrations tab gates on these)
+    AUTH_MICROSOFT_ENTRA_ID_ID: str = ""
+    AUTH_MICROSOFT_ENTRA_ID_SECRET: str = ""
+    AUTH_MICROSOFT_ENTRA_ID_ISSUER: str = ""  # https://login.microsoftonline.com/<tenant>/v2.0
+    PUBLIC_BASE_URL: str = "http://localhost:3000"  # OAuth redirect base
     APP_TIMEZONE: str = "Asia/Kolkata"
     FRONTEND_ORIGIN: str = "http://localhost:3000"  # CORS
     COOKIE_SECURE: bool = False  # set true behind HTTPS in prod
     SESSION_TTL_DAYS: int = 7
+
+    @property
+    def microsoft_enabled(self) -> bool:
+        return bool(self.AUTH_MICROSOFT_ENTRA_ID_ID and self.AUTH_MICROSOFT_ENTRA_ID_SECRET
+                    and self.AUTH_MICROSOFT_ENTRA_ID_ISSUER)
 
     @property
     def sqlalchemy_url(self) -> str:
