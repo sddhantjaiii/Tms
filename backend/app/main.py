@@ -51,3 +51,6 @@ app.include_router(search.router)
 
 from app.api import meetings
 app.include_router(meetings.router)
+
+from app.api import integrations
+app.include_router(integrations.router)
