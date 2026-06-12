@@ -1,14 +1,13 @@
 import { notFound } from "next/navigation";
-import { and, desc, eq } from "drizzle-orm";
 import { Moon, Sun } from "lucide-react";
-import { db, schema } from "@/db";
-import { canManage, canView, getCurrentUser } from "@/lib/rbac";
+import { getMe, api } from "@/lib/api";
 import { changeOwnPassword, upsertMonthlyReview } from "@/app/actions";
-import { completionRate, fmtPct, monthKey, monthLabel, dateLabel } from "@/lib/utils";
+import { completionRate, fmtPct, monthKey, monthLabel, dateLabel, shiftDate, todayKey } from "@/lib/utils";
 import { Avatar, Card, PageHeader, ScorePill, StatusBadge, EmptyState } from "@/components/ui";
-import { MONTHLY_STATUSES } from "@/db/schema";
+import { MONTHLY_STATUSES } from "@/lib/types";
 import { TaskList, AddTaskForm } from "@/components/task-table";
 import { MonthNav } from "@/components/month-nav";
+import type { ApiUser, ApiTask, ApiReview, ApiStandup } from "@/lib/types";
 
 export default async function MemberPage({
   params,
@@ -19,43 +18,39 @@ export default async function MemberPage({
 }) {
   const { id } = await params;
   const sp = await searchParams;
-  const me = await getCurrentUser();
-  if (!(await canView(me, id))) notFound();
-
-  const member = await db.query.users.findFirst({
-    where: eq(schema.users.id, id),
-    with: { manager: true, project: true },
-  });
-  if (!member) notFound();
-
+  const me = await getMe();
   const month = /^\d{4}-\d{2}-01$/.test(sp.month ?? "") ? sp.month! : monthKey();
-  const manages = await canManage(me, id);
 
-  const [review, tasks, standupHistory, pastReviews] = await Promise.all([
-    db.query.monthlyReviews.findFirst({
-      where: and(eq(schema.monthlyReviews.userId, id), eq(schema.monthlyReviews.month, month)),
-    }),
-    db.query.tasks.findMany({
-      where: and(eq(schema.tasks.userId, id), eq(schema.tasks.month, month)),
-      orderBy: [desc(schema.tasks.updatedAt)],
-    }),
-    db.query.standups.findMany({
-      where: eq(schema.standups.userId, id),
-      orderBy: [desc(schema.standups.date), desc(schema.standups.kind)],
-      limit: 10,
-    }),
-    db.query.monthlyReviews.findMany({
-      where: eq(schema.monthlyReviews.userId, id),
-      orderBy: [desc(schema.monthlyReviews.month)],
-      limit: 12,
-    }),
+  let member: ApiUser & { canManage: boolean };
+  try {
+    member = await api<ApiUser & { canManage: boolean }>(`/api/users/${id}`);
+  } catch {
+    notFound();
+  }
+
+  const manages = member.canManage;
+
+  const thirtyDaysAgo = shiftDate(todayKey(), -30);
+  const today = todayKey();
+
+  const [tasks, allReviews, standupEntries] = await Promise.all([
+    api<ApiTask[]>(`/api/tasks?month=${month}&userId=${id}`),
+    api<ApiReview[]>(`/api/reviews?userId=${id}`),
+    api<ApiStandup[]>(`/api/standups?from=${thirtyDaysAgo}&to=${today}`),
   ]);
+
+  const review = allReviews.find((r) => r.month === month) ?? null;
+  const pastReviews = [...allReviews].sort((a, b) => b.month.localeCompare(a.month)).slice(0, 12);
+  const standupHistory = standupEntries
+    .filter((s) => s.userId === id)
+    .sort((a, b) => b.date.localeCompare(a.date) || b.kind.localeCompare(a.kind))
+    .slice(0, 10);
 
   return (
     <>
       <PageHeader
         title={member.name}
-        subtitle={`${member.roleTitle}${member.project ? ` · ${member.project.name}` : ""}${member.manager ? ` · reports to ${member.manager.name}` : " · top of reporting chain"}`}
+        subtitle={`${member.roleTitle}${member.projectName ? ` · ${member.projectName}` : ""}${member.managerName ? ` · reports to ${member.managerName}` : " · top of reporting chain"}`}
         actions={<MonthNav month={month} basePath={`/team/${id}`} />}
       />
 
@@ -90,7 +85,7 @@ export default async function MemberPage({
               <input type="hidden" name="month" value={month} />
               <div className="col-span-2">
                 <label className="label">Assigned project</label>
-                <input name="project" defaultValue={review?.project ?? member.project?.name ?? ""} className="input" />
+                <input name="project" defaultValue={review?.project ?? member.projectName ?? ""} className="input" />
               </div>
               <div className="col-span-2">
                 <label className="label">Core tasks / responsibilities</label>
@@ -151,11 +146,11 @@ export default async function MemberPage({
 
       <Card className="card-pad mt-4">
         <h3 className="section-title mb-3">Tasks · {monthLabel(month)}</h3>
-        <TaskList tasks={tasks} viewerId={me.id} managesOwner={() => manages} />
-        {(me.id === id || manages) && <AddTaskForm userId={id} month={month} />}
+        <TaskList tasks={tasks} viewerId={me.user.id} managesOwner={() => manages} />
+        {(me.user.id === id || manages) && <AddTaskForm userId={id} month={month} />}
       </Card>
 
-      {me.id === id ? (
+      {me.user.id === id ? (
         <Card className="card-pad mt-4">
           <h3 className="section-title mb-3">Change my password</h3>
           <form action={changeOwnPassword} className="flex flex-wrap items-end gap-3">

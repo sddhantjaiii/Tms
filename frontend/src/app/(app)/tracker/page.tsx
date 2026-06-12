@@ -1,12 +1,11 @@
-import { and, eq, inArray } from "drizzle-orm";
+import { getMe, api } from "@/lib/api";
 import { Copy, Download } from "lucide-react";
-import { db, schema } from "@/db";
-import { getCurrentUser, getVisibleUsers, isManager } from "@/lib/rbac";
 import { copyTrackerFromPreviousMonth, upsertMonthlyReview } from "@/app/actions";
 import { completionRate, fmtPct, monthKey, monthLabel } from "@/lib/utils";
 import { Card, PageHeader, ScorePill, StatusBadge } from "@/components/ui";
-import { MONTHLY_STATUSES } from "@/db/schema";
+import { MONTHLY_STATUSES } from "@/lib/types";
 import { MonthNav } from "@/components/month-nav";
+import type { ApiUser, ApiReview } from "@/lib/types";
 
 export const metadata = { title: "Monthly Tracker" };
 
@@ -17,36 +16,29 @@ export default async function TrackerPage({
 }) {
   const sp = await searchParams;
   const month = /^\d{4}-\d{2}-01$/.test(sp.month ?? "") ? sp.month! : monthKey();
-  const me = await getCurrentUser();
-  const manager = await isManager(me);
-  const members = (await getVisibleUsers(me)).filter((u) => u.active);
+  const me = await getMe();
 
-  const reviews = members.length
-    ? await db.query.monthlyReviews.findMany({
-        where: and(
-          eq(schema.monthlyReviews.month, month),
-          inArray(
-            schema.monthlyReviews.userId,
-            members.map((m) => m.id)
-          )
-        ),
-      })
-    : [];
+  const [allUsers, reviews] = await Promise.all([
+    api<ApiUser[]>("/api/users"),
+    api<ApiReview[]>(`/api/reviews?month=${month}`),
+  ]);
+  const members = allUsers.filter((u) => u.active);
   const reviewByUser = new Map(reviews.map((r) => [r.userId, r]));
 
   const totals = reviews.reduce(
     (acc, r) => {
       acc.planned += r.tasksPlanned;
       acc.completed += r.tasksCompleted;
-      const s = Number(r.perfScore);
-      if (!Number.isNaN(s) && s > 0) {
-        acc.scoreSum += s;
+      if (r.perfScore != null && r.perfScore > 0) {
+        acc.scoreSum += r.perfScore;
         acc.scoreN += 1;
       }
       return acc;
     },
     { planned: 0, completed: 0, scoreSum: 0, scoreN: 0 }
   );
+
+  const manager = me.isManager;
 
   return (
     <>
@@ -64,7 +56,7 @@ export default async function TrackerPage({
                 </button>
               </form>
             ) : null}
-            <a href={`/api/export/tracker?month=${month}`} className="btn-primary">
+            <a href={`/api/reviews/export?month=${month}`} className="btn-primary">
               <Download className="h-4 w-4" /> Export .xlsx
             </a>
           </div>
@@ -106,7 +98,7 @@ export default async function TrackerPage({
                   <tr key={m.id}>
                     <td className="font-medium">{m.name}</td>
                     <td className="text-neutral-500">{m.roleTitle}</td>
-                    <td className="text-neutral-500">{r?.project ?? m.project?.name ?? "—"}</td>
+                    <td className="text-neutral-500">{r?.project ?? m.projectName ?? "—"}</td>
                     <td className="tabular-nums">{r?.allocationPct ?? m.allocationPct}%</td>
                     <td>{r ? <StatusBadge status={r.status} /> : "—"}</td>
                     <td className="tabular-nums">{r?.tasksPlanned ?? "—"}</td>
@@ -125,7 +117,7 @@ export default async function TrackerPage({
                   <td className="font-medium">{m.name}</td>
                   <td className="text-neutral-500">{m.roleTitle}</td>
                   <td>
-                    <input form={fid} name="project" defaultValue={r?.project ?? m.project?.name ?? ""} className="input-bare w-36" placeholder="Project" />
+                    <input form={fid} name="project" defaultValue={r?.project ?? m.projectName ?? ""} className="input-bare w-36" placeholder="Project" />
                     <input form={fid} type="hidden" name="coreTasks" defaultValue={r?.coreTasks ?? ""} />
                   </td>
                   <td>

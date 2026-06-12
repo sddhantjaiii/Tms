@@ -1,19 +1,15 @@
 import { redirect } from "next/navigation";
-import { desc } from "drizzle-orm";
-import { db, schema } from "@/db";
-import { getCurrentUser, isManager } from "@/lib/rbac";
+import { getMe, api } from "@/lib/api";
 import { Card, EmptyState, PageHeader } from "@/components/ui";
+import type { ApiAuditEntry } from "@/lib/types";
 
 export const metadata = { title: "Activity Log" };
 
 export default async function AuditPage() {
-  const me = await getCurrentUser();
-  if (!(await isManager(me))) redirect("/");
+  const me = await getMe();
+  if (!me.isManager) redirect("/");
 
-  const rows = await db.query.auditLog.findMany({
-    orderBy: [desc(schema.auditLog.createdAt)],
-    limit: 150,
-  });
+  const rows = await api<ApiAuditEntry[]>("/api/audit?limit=200");
 
   return (
     <>
@@ -41,7 +37,7 @@ export default async function AuditPage() {
               {rows.map((a) => (
                 <tr key={a.id}>
                   <td className="whitespace-nowrap text-xs text-neutral-400">
-                    {a.createdAt.toLocaleString("en-US", {
+                    {new Date(a.createdAt).toLocaleString("en-US", {
                       month: "short",
                       day: "numeric",
                       hour: "numeric",

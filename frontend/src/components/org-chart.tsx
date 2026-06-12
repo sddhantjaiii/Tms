@@ -1,9 +1,9 @@
 import Link from "next/link";
-import type { User } from "@/db/schema";
+import type { ApiUser } from "@/lib/types";
 import { Avatar } from "@/components/ui";
 import { cn } from "@/lib/utils";
 
-type Member = User & { manager?: User | null };
+type Member = ApiUser & { manager?: ApiUser | null };
 
 function Node({ user, childrenOf }: { user: Member; childrenOf: Map<string | null, Member[]> }) {
   const kids = childrenOf.get(user.id) ?? [];

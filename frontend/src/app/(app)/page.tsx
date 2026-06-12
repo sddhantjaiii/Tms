@@ -1,66 +1,20 @@
 import Link from "next/link";
-import { and, desc, eq, gte, inArray } from "drizzle-orm";
 import { AlertTriangle, ArrowRight, CheckCircle2, Moon, Sun } from "lucide-react";
-import { db, schema } from "@/db";
-import { getCurrentUser, getVisibleUsers, isManager } from "@/lib/rbac";
-import { completionRate, fmtPct, monthKey, monthLabel, shiftMonth, todayKey, dateLabel } from "@/lib/utils";
+import { getMe, api } from "@/lib/api";
+import { completionRate, fmtPct, monthKey, monthLabel, dateLabel } from "@/lib/utils";
 import { Avatar, Card, PageHeader, Stat, StatusBadge, EmptyState } from "@/components/ui";
 import { PlannedVsCompletedChart, StatusDonut, ScoreTrendChart } from "@/components/charts";
 import { DigestPanel } from "@/components/digest-panel";
+import type { ApiDashboard } from "@/lib/types";
 
 export default async function DashboardPage() {
-  const me = await getCurrentUser();
-  const members = (await getVisibleUsers(me)).filter((u) => u.active);
-  const ids = members.map((m) => m.id);
-  const manager = await isManager(me);
+  const me = await getMe();
   const month = monthKey();
-  const today = todayKey();
-  const sixMonthsAgo = shiftMonth(month, -5);
+  const dash = await api<ApiDashboard>(`/api/dashboard?month=${month}`);
 
-  const [reviews, trendRows, blockerTasks, todayStandups, recentAudit] = await Promise.all([
-    db.query.monthlyReviews.findMany({
-      where: and(eq(schema.monthlyReviews.month, month), inArray(schema.monthlyReviews.userId, ids)),
-      with: { user: true },
-    }),
-    db.query.monthlyReviews.findMany({
-      where: and(gte(schema.monthlyReviews.month, sixMonthsAgo), inArray(schema.monthlyReviews.userId, ids)),
-    }),
-    db.query.tasks.findMany({
-      where: and(eq(schema.tasks.month, month), inArray(schema.tasks.userId, ids)),
-      with: { user: true },
-    }),
-    db.query.standups.findMany({
-      where: and(eq(schema.standups.date, today), inArray(schema.standups.userId, ids)),
-    }),
-    db.query.auditLog.findMany({ orderBy: [desc(schema.auditLog.createdAt)], limit: 8 }),
-  ]);
+  const { stats, reviews, trend, blockers, standupsToday, recentAudit } = dash;
 
-  const planned = reviews.reduce((a, r) => a + r.tasksPlanned, 0);
-  const completed = reviews.reduce((a, r) => a + r.tasksCompleted, 0);
-  const scores = reviews.map((r) => Number(r.perfScore)).filter((n) => !Number.isNaN(n) && n > 0);
-  const avgScore = scores.length ? scores.reduce((a, b) => a + b, 0) / scores.length : null;
-  const blockers = blockerTasks.filter((t) => t.blockers || t.status === "Blocked");
   const attention = reviews.filter((r) => r.status === "Delayed" || r.status === "At Risk");
-
-  const morningPosted = new Set(todayStandups.filter((s) => s.kind === "morning").map((s) => s.userId));
-  const eveningPosted = new Set(todayStandups.filter((s) => s.kind === "evening").map((s) => s.userId));
-
-  // trend: avg score per month
-  const byMonth = new Map<string, number[]>();
-  for (const r of trendRows) {
-    const n = Number(r.perfScore);
-    if (Number.isNaN(n) || n <= 0) continue;
-    byMonth.set(r.month, [...(byMonth.get(r.month) ?? []), n]);
-  }
-  const trend: { month: string; avg: number | null }[] = [];
-  for (let i = 5; i >= 0; i--) {
-    const k = shiftMonth(month, -i);
-    const arr = byMonth.get(k);
-    trend.push({
-      month: monthLabel(k).split(" ")[0].slice(0, 3),
-      avg: arr?.length ? Number((arr.reduce((a, b) => a + b, 0) / arr.length).toFixed(2)) : null,
-    });
-  }
 
   const statusCounts = new Map<string, number>();
   for (const r of reviews) statusCounts.set(r.status, (statusCounts.get(r.status) ?? 0) + 1);
@@ -68,10 +22,10 @@ export default async function DashboardPage() {
   return (
     <>
       <PageHeader
-        title={`Good ${new Date().getHours() < 12 ? "morning" : new Date().getHours() < 17 ? "afternoon" : "evening"}, ${me.name.split(" ")[0]}`}
-        subtitle={`${monthLabel(month)} · ${members.length} ${members.length === 1 ? "person" : "people"} in your view`}
+        title={`Good ${new Date().getHours() < 12 ? "morning" : new Date().getHours() < 17 ? "afternoon" : "evening"}, ${me.user.name.split(" ")[0]}`}
+        subtitle={`${monthLabel(month)} · ${stats.activeMembers} ${stats.activeMembers === 1 ? "person" : "people"} in your view`}
         actions={
-          manager ? (
+          me.isManager ? (
             <Link href="/assistant" className="btn-primary">
               Import standup transcript <ArrowRight className="h-4 w-4" />
             </Link>
@@ -80,23 +34,23 @@ export default async function DashboardPage() {
       />
 
       <div className="grid grid-cols-2 gap-4 lg:grid-cols-4">
-        <Stat label="Active members" value={members.length} />
+        <Stat label="Active members" value={stats.activeMembers} />
         <Stat
           label="Avg perf score"
-          value={avgScore ? avgScore.toFixed(1) : "—"}
+          value={stats.avgScore ? stats.avgScore.toFixed(1) : "—"}
           hint="out of 5"
-          tone={avgScore == null ? undefined : avgScore >= 4 ? "good" : avgScore >= 3 ? "warn" : "bad"}
+          tone={stats.avgScore == null ? undefined : stats.avgScore >= 4 ? "good" : stats.avgScore >= 3 ? "warn" : "bad"}
         />
-        <Stat label="Tasks completed" value={`${completed}/${planned}`} hint="this month" />
+        <Stat label="Tasks completed" value={`${stats.completed}/${stats.planned}`} hint="this month" />
         <Stat
           label="Completion rate"
-          value={fmtPct(completionRate(planned, completed))}
+          value={fmtPct(stats.completionRate)}
           tone={
-            completionRate(planned, completed) == null
+            stats.completionRate == null
               ? undefined
-              : completionRate(planned, completed)! >= 85
+              : stats.completionRate >= 85
                 ? "good"
-                : completionRate(planned, completed)! >= 60
+                : stats.completionRate >= 60
                   ? "warn"
                   : "bad"
           }
@@ -108,7 +62,7 @@ export default async function DashboardPage() {
           <h3 className="section-title mb-3">Planned vs completed</h3>
           <PlannedVsCompletedChart
             data={reviews.map((r) => ({
-              name: r.user.name.split(" ")[0],
+              name: r.userName.split(" ")[0],
               planned: r.tasksPlanned,
               completed: r.tasksCompleted,
             }))}
@@ -129,13 +83,13 @@ export default async function DashboardPage() {
       <div className="mt-4 grid gap-4 lg:grid-cols-3">
         <Card className="card-pad lg:col-span-2">
           <div className="mb-3 flex items-center justify-between">
-            <h3 className="section-title">Today&apos;s standups · {dateLabel(today)}</h3>
+            <h3 className="section-title">Today&apos;s standups · {dateLabel(standupsToday.date)}</h3>
             <Link href="/standups" className="text-xs font-medium text-brand-600 hover:underline">
               Open standups →
             </Link>
           </div>
           <div className="grid gap-2 sm:grid-cols-2">
-            {members.map((m) => (
+            {standupsToday.members.map((m) => (
               <div key={m.id} className="flex items-center gap-3 rounded-xl border border-line/70 px-3 py-2">
                 <Avatar name={m.name} size="sm" />
                 <div className="min-w-0 flex-1">
@@ -143,10 +97,10 @@ export default async function DashboardPage() {
                   <div className="truncate text-[11px] text-neutral-400">{m.roleTitle}</div>
                 </div>
                 <span title="Morning standup">
-                  <Sun className={morningPosted.has(m.id) ? "h-4 w-4 text-amber-500" : "h-4 w-4 text-neutral-200"} />
+                  <Sun className={m.morning ? "h-4 w-4 text-amber-500" : "h-4 w-4 text-neutral-200"} />
                 </span>
                 <span title="Evening standup">
-                  <Moon className={eveningPosted.has(m.id) ? "h-4 w-4 text-indigo-500" : "h-4 w-4 text-neutral-200"} />
+                  <Moon className={m.evening ? "h-4 w-4 text-indigo-500" : "h-4 w-4 text-neutral-200"} />
                 </span>
               </div>
             ))}
@@ -163,11 +117,11 @@ export default async function DashboardPage() {
             ) : (
               <ul className="space-y-2.5">
                 {attention.map((r) => (
-                  <li key={r.id} className="flex items-start gap-2.5 text-sm">
+                  <li key={r.userId} className="flex items-start gap-2.5 text-sm">
                     <AlertTriangle className="mt-0.5 h-4 w-4 shrink-0 text-amber-500" />
                     <div>
                       <Link href={`/team/${r.userId}`} className="font-medium hover:underline">
-                        {r.user.name}
+                        {r.userName}
                       </Link>{" "}
                       <StatusBadge status={r.status} />
                       <p className="mt-0.5 text-xs text-neutral-500">{r.remarks ?? "No remarks"}</p>
@@ -175,10 +129,10 @@ export default async function DashboardPage() {
                   </li>
                 ))}
                 {blockers.map((t) => (
-                  <li key={t.id} className="flex items-start gap-2.5 text-sm">
+                  <li key={t.taskId} className="flex items-start gap-2.5 text-sm">
                     <AlertTriangle className="mt-0.5 h-4 w-4 shrink-0 text-rose-500" />
                     <div>
-                      <span className="font-medium">{t.user.name}</span>
+                      <span className="font-medium">{t.userName}</span>
                       <span className="text-neutral-500"> · {t.title}</span>
                       <p className="mt-0.5 text-xs text-neutral-500">{t.blockers ?? "Blocked"}</p>
                     </div>
@@ -188,7 +142,7 @@ export default async function DashboardPage() {
             )}
           </Card>
 
-          {manager ? (
+          {me.isManager ? (
             <Card className="card-pad">
               <h3 className="section-title mb-3">AI digest</h3>
               <DigestPanel />
@@ -216,7 +170,7 @@ export default async function DashboardPage() {
                     <span className="ml-1 rounded bg-brand-50 px-1 py-0.5 text-[10px] font-medium text-brand-600">AI</span>
                   ) : null}
                   <div className="text-[10px] text-neutral-400">
-                    {a.createdAt.toLocaleString("en-US", { month: "short", day: "numeric", hour: "numeric", minute: "2-digit" })}
+                    {new Date(a.createdAt).toLocaleString("en-US", { month: "short", day: "numeric", hour: "numeric", minute: "2-digit" })}
                   </div>
                 </li>
               ))}

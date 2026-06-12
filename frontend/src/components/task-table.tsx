@@ -1,10 +1,10 @@
 import { ChevronDown, Plus, Save, Trash2 } from "lucide-react";
 import { createTask, deleteTask, updateManagerComment, updateTask } from "@/app/actions";
-import type { Task, User } from "@/db/schema";
-import { TASK_STATUSES } from "@/db/schema";
+import type { ApiTask, ApiUser } from "@/lib/types";
+import { TASK_STATUSES } from "@/lib/types";
 import { StatusBadge, EmptyState } from "@/components/ui";
 
-type TaskWithUser = Task & { user?: User };
+type TaskWithUser = ApiTask & { user?: ApiUser };
 
 export function TaskList({
   tasks,
@@ -162,7 +162,7 @@ export function AddTaskForm({
 }: {
   userId?: string;
   month: string;
-  users?: User[]; // when provided, show owner picker (manager view)
+  users?: ApiUser[]; // when provided, show owner picker (manager view)
 }) {
   return (
     <form action={createTask} className="mt-3 flex flex-wrap items-center gap-2 rounded-xl border border-dashed border-line px-3 py-2.5">

@@ -1,8 +1,6 @@
 import { redirect } from "next/navigation";
-import { and, desc, eq, inArray, isNull, or } from "drizzle-orm";
 import { CheckCheck, ClipboardList, MessageSquareText, PlusCircle, Sun } from "lucide-react";
-import { db, schema } from "@/db";
-import { getCurrentUser, getVisibleUsers, getVisibleUserIds, isManager } from "@/lib/rbac";
+import { getMe, api } from "@/lib/api";
 import {
   approveAllForTranscript,
   approveProposal,
@@ -12,6 +10,7 @@ import {
 import { dateLabel } from "@/lib/utils";
 import { Avatar, Card, EmptyState, PageHeader, StatusBadge } from "@/components/ui";
 import { TranscriptImport } from "@/components/transcript-import";
+import type { ApiUser, ApiTranscript, ApiProposal } from "@/lib/types";
 
 export const metadata = { title: "AI Assistant" };
 
@@ -22,39 +21,28 @@ const KIND_META: Record<string, { label: string; icon: React.ReactNode }> = {
 };
 
 export default async function AssistantPage() {
-  const me = await getCurrentUser();
-  if (!(await isManager(me))) redirect("/");
+  const me = await getMe();
+  if (!me.isManager) redirect("/");
 
-  const members = (await getVisibleUsers(me)).filter((u) => u.active);
-  const visibleIds = await getVisibleUserIds(me);
-
-  const proposalScope = me.isAdmin
-    ? eq(schema.aiProposals.status, "pending")
-    : and(
-        eq(schema.aiProposals.status, "pending"),
-        or(
-          inArray(schema.aiProposals.userId, visibleIds),
-          isNull(schema.aiProposals.userId)
-        )
-      );
-
-  const [pending, recentTranscripts] = await Promise.all([
-    db.query.aiProposals.findMany({
-      where: proposalScope,
-      with: { transcript: true, user: true },
-      orderBy: [desc(schema.aiProposals.createdAt)],
-    }),
-    db.query.transcripts.findMany({
-      orderBy: [desc(schema.transcripts.createdAt)],
-      limit: 8,
-      with: { proposals: true, uploader: true },
-    }),
+  const [members, recentTranscripts, pending] = await Promise.all([
+    api<ApiUser[]>("/api/users").then((u) => u.filter((m) => m.active)),
+    api<ApiTranscript[]>("/api/assistant/transcripts?limit=10"),
+    api<ApiProposal[]>("/api/assistant/proposals?status=pending"),
   ]);
 
   // group pending proposals by transcript
-  const groups = new Map<string, { transcript: (typeof pending)[number]["transcript"]; items: typeof pending }>();
+  const groups = new Map<
+    string,
+    { transcriptId: string; meetingDate: string; meetingKind: string; subject: string; items: ApiProposal[] }
+  >();
   for (const p of pending) {
-    const g = groups.get(p.transcriptId) ?? { transcript: p.transcript, items: [] as typeof pending };
+    const g = groups.get(p.transcriptId) ?? {
+      transcriptId: p.transcriptId,
+      meetingDate: p.meetingDate,
+      meetingKind: p.meetingKind,
+      subject: p.subject,
+      items: [] as ApiProposal[],
+    };
     g.items.push(p);
     groups.set(p.transcriptId, g);
   }
@@ -84,26 +72,21 @@ export default async function AssistantPage() {
               />
             ) : (
               <div className="space-y-5">
-                {[...groups.values()].map(({ transcript, items }) => (
-                  <div key={transcript.id} className="rounded-xl border border-line">
+                {[...groups.values()].map(({ transcriptId, meetingDate, meetingKind, subject, items }) => (
+                  <div key={transcriptId} className="rounded-xl border border-line">
                     <div className="flex flex-wrap items-center gap-2 border-b border-line bg-neutral-50/70 px-4 py-2.5">
                       <MessageSquareText className="h-4 w-4 text-brand-600" />
-                      <span className="text-sm font-medium">{transcript.meetingSubject ?? "Standup"}</span>
+                      <span className="text-sm font-medium">{subject ?? "Standup"}</span>
                       <span className="text-xs text-neutral-400">
-                        {dateLabel(transcript.meetingDate)} · {transcript.kind} · via {transcript.source}
+                        {dateLabel(meetingDate)} · {meetingKind} · pending
                       </span>
                       <form action={approveAllForTranscript} className="ml-auto">
-                        <input type="hidden" name="transcriptId" value={transcript.id} />
+                        <input type="hidden" name="transcriptId" value={transcriptId} />
                         <button className="btn-success px-3 py-1.5 text-xs">
                           <CheckCheck className="h-3.5 w-3.5" /> Approve all assigned
                         </button>
                       </form>
                     </div>
-                    {transcript.summary ? (
-                      <p className="border-b border-line/60 px-4 py-2 text-xs italic text-neutral-500">
-                        {transcript.summary}
-                      </p>
-                    ) : null}
                     <ul className="divide-y divide-line/60">
                       {items.map((p) => {
                         const meta = KIND_META[p.kind] ?? KIND_META.standup;
@@ -115,16 +98,16 @@ export default async function AssistantPage() {
                                 {meta.icon} {meta.label}
                               </span>
                               <div className="min-w-0 flex-1 text-sm">
-                                {p.user ? (
+                                {p.userId && p.userName ? (
                                   <span className="flex items-center gap-1.5 font-medium">
-                                    <Avatar name={p.user.name} size="sm" className="!h-5 !w-5 !text-[9px]" />
-                                    {p.user.name}
+                                    <Avatar name={p.userName} size="sm" className="!h-5 !w-5 !text-[9px]" />
+                                    {p.userName}
                                   </span>
                                 ) : (
                                   <form action={reassignProposal} className="flex items-center gap-2">
                                     <input type="hidden" name="proposalId" value={p.id} />
                                     <span className="badge bg-amber-50 text-amber-700">
-                                      Unmatched: “{pay.memberName ?? "?"}”
+                                      Unmatched: &quot;{pay.memberName ?? "?"}&quot;
                                     </span>
                                     <select name="userId" className="input w-36 py-1 text-xs" defaultValue="">
                                       <option value="" disabled>
@@ -225,27 +208,19 @@ export default async function AssistantPage() {
                     <th>Date</th>
                     <th>Source</th>
                     <th>Proposals</th>
-                    <th>Imported by</th>
                   </tr>
                 </thead>
                 <tbody>
-                  {recentTranscripts.map((t) => {
-                    const approved = t.proposals.filter((p) => p.status === "approved").length;
-                    const pend = t.proposals.filter((p) => p.status === "pending").length;
-                    return (
-                      <tr key={t.id}>
-                        <td className="font-medium">{t.meetingSubject ?? "Standup"}</td>
-                        <td className="text-neutral-500">{dateLabel(t.meetingDate)}</td>
-                        <td>
-                          <span className="badge bg-neutral-100 text-neutral-600">{t.source}</span>
-                        </td>
-                        <td className="text-xs text-neutral-500">
-                          {approved} approved{pend ? `, ${pend} pending` : ""}
-                        </td>
-                        <td className="text-xs text-neutral-500">{t.uploader?.name ?? "—"}</td>
-                      </tr>
-                    );
-                  })}
+                  {recentTranscripts.map((t) => (
+                    <tr key={t.id}>
+                      <td className="font-medium">{t.subject ?? "Standup"}</td>
+                      <td className="text-neutral-500">{dateLabel(t.date)}</td>
+                      <td>
+                        <span className="badge bg-neutral-100 text-neutral-600">{t.source}</span>
+                      </td>
+                      <td className="text-xs text-neutral-500">{t.proposalCount} total</td>
+                    </tr>
+                  ))}
                 </tbody>
               </table>
             )}

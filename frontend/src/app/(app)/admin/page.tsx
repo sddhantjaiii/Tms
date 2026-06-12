@@ -1,7 +1,6 @@
-import { asc } from "drizzle-orm";
+import { redirect } from "next/navigation";
 import { Plus, Trash2 } from "lucide-react";
-import { db, schema } from "@/db";
-import { requireAdmin } from "@/lib/rbac";
+import { getMe, api } from "@/lib/api";
 import {
   adminCreateProject,
   adminCreateUser,
@@ -10,14 +9,17 @@ import {
 } from "@/app/admin-actions";
 import { Avatar, Card, PageHeader } from "@/components/ui";
 import { AutoSaveForm, AutoSaveStatus } from "@/components/auto-save-form";
+import type { ApiUser, ApiProject } from "@/lib/types";
 
 export const metadata = { title: "Admin" };
 
 export default async function AdminPage() {
-  const me = await requireAdmin();
+  const me = await getMe();
+  if (!me.user.isAdmin) redirect("/");
+
   const [users, projects] = await Promise.all([
-    db.query.users.findMany({ orderBy: [asc(schema.users.name)] }),
-    db.query.projects.findMany({ orderBy: [asc(schema.projects.name)] }),
+    api<ApiUser[]>("/api/users").then((u) => [...u].sort((a, b) => a.name.localeCompare(b.name))),
+    api<ApiProject[]>("/api/projects").then((p) => [...p].sort((a, b) => a.name.localeCompare(b.name))),
   ]);
 
   return (
@@ -90,7 +92,7 @@ export default async function AdminPage() {
                 />
               </div>
               <div className="col-span-2 md:col-span-2">
-                <label className="label">{u.passwordHash ? "Reset password" : "Set password ⚠ none yet"}</label>
+                <label className="label">Set / reset password</label>
                 <input
                   name="newPassword"
                   type="password"
@@ -110,7 +112,7 @@ export default async function AdminPage() {
                     <input type="checkbox" name="active" defaultChecked={u.active} className="accent-brand-600" />
                     Active
                   </label>
-                  {u.id === me.id ? <span className="text-[10px] text-neutral-300">(this is you)</span> : null}
+                  {u.id === me.user.id ? <span className="text-[10px] text-neutral-300">(this is you)</span> : null}
                 </div>
                 <AutoSaveStatus />
               </div>
@@ -135,7 +137,7 @@ export default async function AdminPage() {
             className="input w-44 py-1.5 text-xs"
           />
           <input name="roleTitle" placeholder="Role title" className="input w-36 py-1.5 text-xs" />
-          <select name="managerId" defaultValue={me.id} className="input w-40 py-1.5 text-xs">
+          <select name="managerId" defaultValue={me.user.id} className="input w-40 py-1.5 text-xs">
             <option value="">— No manager —</option>
             {users.map((m) => (
               <option key={m.id} value={m.id}>

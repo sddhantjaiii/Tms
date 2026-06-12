@@ -1,30 +1,21 @@
 import Link from "next/link";
-import { and, eq, inArray } from "drizzle-orm";
-import { db, schema } from "@/db";
-import { getCurrentUser, getVisibleUsers } from "@/lib/rbac";
+import { getMe, api } from "@/lib/api";
 import { monthKey } from "@/lib/utils";
 import { Avatar, Card, PageHeader, ScorePill, StatusBadge } from "@/components/ui";
 import { OrgChart } from "@/components/org-chart";
+import type { ApiUser, ApiReview } from "@/lib/types";
 
 export const metadata = { title: "Team" };
 
 export default async function TeamPage() {
-  const me = await getCurrentUser();
-  const members = await getVisibleUsers(me);
-  const active = members.filter((m) => m.active);
+  const me = await getMe();
   const month = monthKey();
 
-  const reviews = active.length
-    ? await db.query.monthlyReviews.findMany({
-        where: and(
-          eq(schema.monthlyReviews.month, month),
-          inArray(
-            schema.monthlyReviews.userId,
-            active.map((m) => m.id)
-          )
-        ),
-      })
-    : [];
+  const [allUsers, reviews] = await Promise.all([
+    api<ApiUser[]>("/api/users"),
+    api<ApiReview[]>(`/api/reviews?month=${month}`),
+  ]);
+  const active = allUsers.filter((u) => u.active);
   const reviewByUser = new Map(reviews.map((r) => [r.userId, r]));
 
   return (
@@ -45,7 +36,7 @@ export default async function TeamPage() {
                   <div className="min-w-0 flex-1">
                     <div className="truncate font-medium">
                       {m.name}
-                      {m.id === me.id ? <span className="ml-1.5 text-xs text-neutral-400">(you)</span> : null}
+                      {m.id === me.user.id ? <span className="ml-1.5 text-xs text-neutral-400">(you)</span> : null}
                     </div>
                     <div className="truncate text-xs text-neutral-500">{m.roleTitle}</div>
                   </div>
@@ -53,12 +44,12 @@ export default async function TeamPage() {
                 </div>
                 <div className="mt-3 flex flex-wrap items-center gap-2 text-xs text-neutral-500">
                   {r ? <StatusBadge status={r.status} /> : <span className="badge bg-neutral-100 text-neutral-500">No tracker row</span>}
-                  {m.project ? <span className="truncate">{m.project.name}</span> : null}
+                  {m.projectName ? <span className="truncate">{m.projectName}</span> : null}
                 </div>
                 {r ? (
                   <div className="mt-2 text-xs text-neutral-400">
                     {r.tasksCompleted}/{r.tasksPlanned} tasks this month
-                    {m.manager ? <> · reports to {m.manager.name.split(" ")[0]}</> : " · top of chain"}
+                    {m.managerName ? <> · reports to {m.managerName.split(" ")[0]}</> : " · top of chain"}
                   </div>
                 ) : null}
               </Card>
@@ -69,7 +60,7 @@ export default async function TeamPage() {
 
       <Card className="card-pad mt-6">
         <h3 className="section-title mb-4">Org chart (your subtree)</h3>
-        <OrgChart members={members} rootId={me.isAdmin ? null : me.id} />
+        <OrgChart members={active} rootId={me.user.isAdmin ? null : me.user.id} />
       </Card>
     </>
   );

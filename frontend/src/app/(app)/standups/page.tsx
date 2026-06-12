@@ -1,12 +1,10 @@
 import Link from "next/link";
-import { and, eq, inArray } from "drizzle-orm";
 import { ChevronLeft, ChevronRight, Moon, Sparkles, Sun } from "lucide-react";
-import { db, schema } from "@/db";
-import { getCurrentUser, getVisibleUsers, getVisibleUserIds, isManager } from "@/lib/rbac";
+import { getMe, api } from "@/lib/api";
 import { upsertStandup } from "@/app/actions";
 import { dateLabel, shiftDate, todayKey } from "@/lib/utils";
 import { Avatar, Card, PageHeader } from "@/components/ui";
-import type { Standup } from "@/db/schema";
+import type { ApiStandup, ApiUser } from "@/lib/types";
 
 export const metadata = { title: "Standups" };
 
@@ -20,7 +18,7 @@ function StandupForm({
   userId: string;
   date: string;
   kind: "morning" | "evening";
-  existing?: Standup;
+  existing?: ApiStandup;
   editable: boolean;
 }) {
   const labels =
@@ -81,22 +79,14 @@ export default async function StandupsPage({
 }) {
   const sp = await searchParams;
   const date = /^\d{4}-\d{2}-\d{2}$/.test(sp.date ?? "") ? sp.date! : todayKey();
-  const me = await getCurrentUser();
-  const members = (await getVisibleUsers(me)).filter((u) => u.active);
-  const visibleIds = await getVisibleUserIds(me);
-  const manager = await isManager(me);
+  const me = await getMe();
 
-  const entries = members.length
-    ? await db.query.standups.findMany({
-        where: and(
-          eq(schema.standups.date, date),
-          inArray(
-            schema.standups.userId,
-            members.map((m) => m.id)
-          )
-        ),
-      })
-    : [];
+  const [allUsers, entries] = await Promise.all([
+    api<ApiUser[]>("/api/users"),
+    api<ApiStandup[]>(`/api/standups?from=${date}&to=${date}`),
+  ]);
+  const members = allUsers.filter((u) => u.active);
+
   const byUserKind = new Map(entries.map((s) => [`${s.userId}/${s.kind}`, s]));
   const posted = new Set(entries.map((s) => s.userId));
 
@@ -121,7 +111,7 @@ export default async function StandupsPage({
                 Today
               </Link>
             ) : null}
-            {manager ? (
+            {me.isManager ? (
               <Link href="/assistant" className="btn-primary">
                 <Sparkles className="h-4 w-4" /> Fill from transcript
               </Link>
@@ -132,7 +122,7 @@ export default async function StandupsPage({
 
       <div className="grid gap-4 lg:grid-cols-2">
         {members.map((m) => {
-          const editable = m.id === me.id || me.isAdmin || (visibleIds.includes(m.id) && m.id !== me.id && manager);
+          const editable = m.id === me.user.id || me.user.isAdmin || me.isManager;
           return (
             <Card key={m.id} className="card-pad">
               <div className="mb-3 flex items-center gap-2.5">
