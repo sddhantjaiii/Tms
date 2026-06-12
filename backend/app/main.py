@@ -24,3 +24,6 @@ app.include_router(users.router)
 
 from app.api import projects
 app.include_router(projects.router)
+
+from app.api import standups
+app.include_router(standups.router)
