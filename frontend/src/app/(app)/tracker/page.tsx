@@ -5,7 +5,8 @@ import { completionRate, fmtPct, monthKey, monthLabel } from "@/lib/utils";
 import { Card, PageHeader, ScorePill, StatusBadge } from "@/components/ui";
 import { MONTHLY_STATUSES } from "@/lib/types";
 import { MonthNav } from "@/components/month-nav";
-import type { ApiUser, ApiReview } from "@/lib/types";
+import { UtilizationBar } from "@/components/utilization-bar";
+import type { ApiUser, ApiReview, ApiUtilization } from "@/lib/types";
 
 export const metadata = { title: "Monthly Tracker" };
 
@@ -24,6 +25,19 @@ export default async function TrackerPage({
   ]);
   const members = allUsers.filter((u) => u.active);
   const reviewByUser = new Map(reviews.map((r) => [r.userId, r]));
+
+  // Derived utilization per visible member (scoped server-side: self or manager-of).
+  // Tolerate per-member failures so one out-of-scope row never breaks the table.
+  const utilPairs = await Promise.all(
+    members.map(async (m): Promise<[string, ApiUtilization | null]> => {
+      try {
+        return [m.id, await api<ApiUtilization>(`/api/utilization?userId=${m.id}&month=${month}`)];
+      } catch {
+        return [m.id, null];
+      }
+    })
+  );
+  const utilByUser = new Map(utilPairs);
 
   const totals = reviews.reduce(
     (acc, r) => {
@@ -80,6 +94,7 @@ export default async function TrackerPage({
               <th>Role</th>
               <th>Project</th>
               <th>Alloc %</th>
+              <th className="min-w-44">Derived</th>
               <th>Status</th>
               <th>Planned</th>
               <th>Completed</th>
@@ -100,6 +115,9 @@ export default async function TrackerPage({
                     <td className="text-neutral-500">{m.roleTitle}</td>
                     <td className="text-neutral-500">{r?.project ?? m.projectName ?? "—"}</td>
                     <td className="tabular-nums">{r?.allocationPct ?? m.allocationPct}%</td>
+                    <td>
+                      <UtilizationBar util={utilByUser.get(m.id) ?? null} />
+                    </td>
                     <td>{r ? <StatusBadge status={r.status} /> : "—"}</td>
                     <td className="tabular-nums">{r?.tasksPlanned ?? "—"}</td>
                     <td className="tabular-nums">{r?.tasksCompleted ?? "—"}</td>
@@ -122,6 +140,9 @@ export default async function TrackerPage({
                   </td>
                   <td>
                     <input form={fid} name="allocationPct" type="number" min={0} max={100} defaultValue={r?.allocationPct ?? 100} className="input-bare w-14 text-right tabular-nums" />
+                  </td>
+                  <td>
+                    <UtilizationBar util={utilByUser.get(m.id) ?? null} />
                   </td>
                   <td>
                     <select form={fid} name="status" defaultValue={r?.status ?? "On Track"} className="input w-32 py-1">
@@ -155,7 +176,7 @@ export default async function TrackerPage({
           <tfoot>
             <tr className="bg-neutral-50/60 font-medium">
               <td className="px-3 py-2.5">Average / Total</td>
-              <td colSpan={4} />
+              <td colSpan={5} />
               <td className="px-3 py-2.5 tabular-nums">{totals.planned}</td>
               <td className="px-3 py-2.5 tabular-nums">{totals.completed}</td>
               <td className="px-3 py-2.5 tabular-nums">{fmtPct(completionRate(totals.planned, totals.completed))}</td>
