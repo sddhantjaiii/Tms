@@ -1,0 +1,8 @@
+services:
+  db-test:
+    image: pgvector/pgvector:pg16
+    environment:
+      POSTGRES_PASSWORD: test
+    ports:
+      - "5433:5432"
+    profiles: ["test"]
