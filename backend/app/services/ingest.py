@@ -41,8 +41,6 @@ def ingest_transcript(db: Session, *, owner: User, raw_text: str, subject: str,
         member_tasks = db.execute(
             select(Task).where(Task.user_id.in_([m.id for m in members]),
                                Task.month == month_key(meeting_date))).scalars().all()
-        # build (member,title) list for the extractor
-        title_by = {t.id: t for t in member_tasks}
         ex = extract_from_transcript(
             raw_text, "morning", [m.name for m in members],
             [{"member": next((m.name for m in members if m.id == t.user_id), ""),

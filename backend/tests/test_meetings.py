@@ -58,3 +58,11 @@ def test_project_meeting_makes_new_project_proposal(client, org, monkeypatch, fa
     assert res["classification"] == "project" and res["proposalCount"] == 1
     pend = client.get("/api/assistant/proposals?status=pending").json()
     assert any(p["kind"] == "new_project" for p in pend)
+
+
+def test_import_empty_body_400(client, org, fake_ai):
+    login(client, "siddhant")
+    res = client.post("/api/meetings/import",
+                      data={"rawText": "", "subject": "S", "meetingDate": "2026-06-13"},
+                      files={"file": ("e.txt", b"")})
+    assert res.status_code == 400
