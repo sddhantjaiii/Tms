@@ -12,3 +12,10 @@ node_modules/
 .venv/
 __pycache__/
 .pytest_cache/
+
+# TypeScript build cache
+tsconfig.tsbuildinfo
+
+# Playwright
+test-results/
+playwright-report/
