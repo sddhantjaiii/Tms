@@ -157,6 +157,10 @@ export type ApiDashboard = {
   }>;
 };
 
+export type ApiIntegration = {
+  provider: string; status: string; expiresAt: string | null; connectedAt: string;
+};
+
 export type ApiMeeting = {
   id: string; subject: string | null; ownerName: string; startsAt: string | null;
   classification: string | null; hasTranscript: boolean; transcriptId: string | null;
