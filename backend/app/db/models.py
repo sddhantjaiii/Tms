@@ -110,6 +110,8 @@ class Task(Base):
     weekly_update: Mapped[str | None] = mapped_column(Text)
     blockers: Mapped[str | None] = mapped_column(Text)
     manager_comments: Mapped[str | None] = mapped_column(Text)
+    estimate_hours: Mapped[float | None] = mapped_column(Numeric(6, 1))
+    actual_hours: Mapped[float | None] = mapped_column(Numeric(6, 1))
     created_at: Mapped[datetime] = mapped_column(DateTime, nullable=False,
                                                  default=utcnow,
                                                  server_default=text("now()"))
@@ -131,6 +133,7 @@ class Standup(Base):
     yesterday: Mapped[str | None] = mapped_column(Text)
     today: Mapped[str | None] = mapped_column(Text)
     blockers: Mapped[str | None] = mapped_column(Text)
+    mood: Mapped[int | None] = mapped_column(Integer)  # 1-5
     source: Mapped[str] = mapped_column(Text, nullable=False, default="manual",
                                         server_default="manual")
     transcript_id: Mapped[uuid.UUID | None] = mapped_column(UUID(as_uuid=True))
@@ -458,6 +461,54 @@ class UtilizationSignal(Base):
     source_standup_id: Mapped[uuid.UUID | None] = mapped_column(UUID(as_uuid=True))
     created_at: Mapped[datetime] = mapped_column(DateTime, nullable=False, default=utcnow, server_default=text("now()"))
     __table_args__ = (Index("utilsig_user_date_idx", "user_id", "signal_date"),)
+
+
+class Goal(Base):  # OKRs / goals
+    __tablename__ = "goals"
+    id: Mapped[uuid.UUID] = uuid_pk()
+    owner_id: Mapped[uuid.UUID] = mapped_column(
+        UUID(as_uuid=True), ForeignKey("users.id", ondelete="CASCADE"), nullable=False)
+    title: Mapped[str] = mapped_column(Text, nullable=False)
+    description: Mapped[str | None] = mapped_column(Text)
+    target_date: Mapped[date | None] = mapped_column(Date)
+    status: Mapped[str] = mapped_column(Text, nullable=False, default="active",
+                                        server_default="active")  # active | done | dropped
+    created_at: Mapped[datetime] = mapped_column(DateTime, nullable=False,
+                                                 default=utcnow, server_default=text("now()"))
+    updated_at: Mapped[datetime] = mapped_column(DateTime, nullable=False,
+                                                 default=utcnow, server_default=text("now()"))
+    owner: Mapped[User] = relationship()
+    __table_args__ = (Index("goals_owner_status_idx", "owner_id", "status"),)
+
+
+class GoalCheckin(Base):
+    __tablename__ = "goal_checkins"
+    id: Mapped[uuid.UUID] = uuid_pk()
+    goal_id: Mapped[uuid.UUID] = mapped_column(
+        UUID(as_uuid=True), ForeignKey("goals.id", ondelete="CASCADE"), nullable=False)
+    by_user_id: Mapped[uuid.UUID | None] = mapped_column(
+        UUID(as_uuid=True), ForeignKey("users.id", ondelete="SET NULL"))
+    progress_pct: Mapped[int] = mapped_column(Integer, nullable=False)  # 0-100
+    note: Mapped[str | None] = mapped_column(Text)
+    created_at: Mapped[datetime] = mapped_column(DateTime, nullable=False,
+                                                 default=utcnow, server_default=text("now()"))
+    __table_args__ = (Index("checkins_goal_idx", "goal_id"),)
+
+
+class AgentKey(Base):  # API keys for agent-filed standups
+    __tablename__ = "agent_keys"
+    id: Mapped[uuid.UUID] = uuid_pk()
+    user_id: Mapped[uuid.UUID] = mapped_column(
+        UUID(as_uuid=True), ForeignKey("users.id", ondelete="CASCADE"), nullable=False)
+    key_hash: Mapped[str] = mapped_column(Text, nullable=False)  # sha256 of the raw key
+    label: Mapped[str | None] = mapped_column(Text)
+    active: Mapped[bool] = mapped_column(Boolean, nullable=False, default=True,
+                                         server_default=text("true"))
+    created_at: Mapped[datetime] = mapped_column(DateTime, nullable=False,
+                                                 default=utcnow, server_default=text("now()"))
+    last_used_at: Mapped[datetime | None] = mapped_column(DateTime)
+    user: Mapped[User] = relationship()
+    __table_args__ = (Index("agentkeys_user_idx", "user_id"),)
 
 
 FEEDBACK_TYPES = ["top_down", "peer", "upward", "kudos"]

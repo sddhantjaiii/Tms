@@ -34,8 +34,12 @@ def dashboard(month: date, db: Session = Depends(get_db),
     todays = db.execute(
         select(Standup).where(Standup.date == today, Standup.user_id.in_(ids))
     ).scalars().all()
-    recent = db.execute(select(AuditLog).order_by(desc(AuditLog.created_at)).limit(8)
-                        ).scalars().all()
+    recent_q = select(AuditLog).order_by(desc(AuditLog.created_at))
+    # subtree-scope recentAudit the same way as GET /api/audit: a non-admin only
+    # sees actions by users in their subtree; admins stay global.
+    if not me.is_admin:
+        recent_q = recent_q.where(AuditLog.actor_id.in_(ids))
+    recent = db.execute(recent_q.limit(8)).scalars().all()
 
     planned = sum(r.tasks_planned for r in reviews)
     completed = sum(r.tasks_completed for r in reviews)

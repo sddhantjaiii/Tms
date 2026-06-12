@@ -93,3 +93,12 @@ app.include_router(utilization.router)
 
 from app.api import calendar
 app.include_router(calendar.router)
+
+from app.api import goals
+app.include_router(goals.router)
+
+from app.api import agent_keys
+app.include_router(agent_keys.router)
+
+from app.api import mood
+app.include_router(mood.router)

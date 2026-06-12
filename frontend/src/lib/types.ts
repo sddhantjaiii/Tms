@@ -51,6 +51,9 @@ export type ApiTask = {
   weeklyUpdate: string | null;
   blockers: string | null;
   managerComments: string | null;
+  estimateHours: number | null;
+  actualHours: number | null;
+  hoursVariance: number | null;
 };
 
 export type ApiReview = {
@@ -185,6 +188,11 @@ export type ApiBrief = { id:string; recipientId:string; briefDate:string; kind:s
 export type ApiRollup = { id:string; managerId:string; rollDate:string; kind:string; summaryMd:string; sourceStandupIds:string[]|null; status:string; approvedAt:string|null; createdAt:string };
 export type ApiUtilization = { userId:string; month:string; derivedPct:number|null; manual:boolean; manualPct:number; byProject:{projectName:string;effortPct:number;rationale:string|null}[]; };
 export type ApiCalendarDay = { date:string; meetings:ApiMeeting[] };
+
+export type ApiGoal = { id:string; ownerId:string; ownerName:string; title:string; description:string|null; targetDate:string|null; status:string; latestProgress:number|null; checkins:ApiCheckin[] };
+export type ApiCheckin = { id:string; goalId:string; byUserId:string|null; progressPct:number; note:string|null; createdAt:string };
+export type ApiAgentKey = { id:string; label:string|null; active:boolean; createdAt:string; lastUsedAt:string|null };
+export type ApiMoodPoint = { date:string; avgMood:number; count:number };
 
 // Status constants (mirrored from the backend models)
 export const MONTHLY_STATUSES = ["On Track", "Delayed", "At Risk", "Completed", "Not Started"] as const;

@@ -46,6 +46,12 @@ export async function updateTask(formData: FormData) {
   if (formData.has("percentComplete")) {
     body.percentComplete = parseInt(String(formData.get("percentComplete")), 10) || 0;
   }
+  for (const key of ["estimateHours", "actualHours"] as const) {
+    if (formData.has(key)) {
+      const raw = String(formData.get(key) ?? "").trim();
+      body[key] = raw.length ? parseFloat(raw) : null;
+    }
+  }
   await api(`/api/tasks/${formData.get("taskId")}`, {
     method: "PATCH", body: JSON.stringify(body),
   });

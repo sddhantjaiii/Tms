@@ -1,5 +1,6 @@
 import pytest
 from tests.conftest import login
+from app.agents.classify import Classification
 from app.agents.extraction import (NewTaskOut, StandupEntry, StandupExtraction,
                                    TaskUpdateOut)
 
@@ -13,8 +14,17 @@ FAKE = StandupExtraction(
 
 @pytest.fixture
 def fake_ai(monkeypatch):
-    monkeypatch.setattr("app.api.assistant.extract_from_transcript",
+    # The paste path now routes through app.services.ingest, so the AI bits live
+    # there (classify/extract/recognition/embed). Digest stays on assistant.
+    monkeypatch.setattr("app.services.ingest.classify_meeting",
+                        lambda subject, att, snip: Classification(
+                            classification="standup", reason="x"))
+    monkeypatch.setattr("app.services.ingest.extract_from_transcript",
                         lambda *a, **k: FAKE)
+    monkeypatch.setattr("app.services.ingest.detect_recognitions",
+                        lambda raw, names: [])
+    monkeypatch.setattr("app.services.chunks.embed_batch",
+                        lambda texts: [[0.1] * 1024 for _ in texts])
     monkeypatch.setattr("app.api.assistant.generate_digest", lambda ctx: "DIGEST TEXT")
 
 def post_transcript(client):

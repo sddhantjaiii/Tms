@@ -7,7 +7,6 @@ from sqlalchemy import desc, func, select
 from sqlalchemy.dialects.postgresql import insert as pg_insert
 from sqlalchemy.orm import Session, joinedload
 from app.agents.digest import generate_digest
-from app.agents.extraction import extract_from_transcript
 from app.core.deps import get_current_user, get_db
 from app.core.rbac import can_manage, is_manager, visible_user_ids
 from app.db.models import (AiProposal, MonthlyReview, Standup, Task, Transcript,
@@ -70,75 +69,38 @@ async def process_transcript(
         raise HTTPException(400, "Paste a transcript or attach a .vtt/.txt file.")
     if re.search(r"^WEBVTT", raw, re.I | re.M) or "-->" in raw:
         raw = vtt_to_text(raw)
-    kind = kind if kind in ("morning", "evening", "other") else "morning"
     mdate = date_t.fromisoformat(meetingDate) if meetingDate else today_key()
-    month = month_key(mdate)
 
-    members = db.execute(
-        select(User).where(User.id.in_(visible_user_ids(db, me)), User.active)
-    ).scalars().all()
-    member_tasks = db.execute(
-        select(Task).options(joinedload(Task.user))
-        .where(Task.user_id.in_([m.id for m in members]), Task.month == month)
-    ).scalars().all()
-
-    t = Transcript(uploader_id=me.id, meeting_subject=subject, meeting_date=mdate,
-                   kind=kind, source=source, raw_text=raw)
-    db.add(t); db.commit(); db.refresh(t)
-
+    # Route the paste/upload path through the shared ingest pipeline so pasted
+    # transcripts get classified + embedded + a Meeting row (not just proposals).
+    # Imported lazily: ingest pulls match_user from this module, so a top-level
+    # import would form a cycle.
+    from app.services.ingest import ingest_transcript
     try:
-        extraction = extract_from_transcript(
-            raw, kind, [m.name for m in members],
-            [{"member": mt.user.name, "title": mt.title} for mt in member_tasks])
+        result = ingest_transcript(db, owner=me, raw_text=raw, subject=subject,
+                                   meeting_date=mdate, source=source)
     except Exception as e:
-        db.delete(t); db.commit()
+        db.rollback()
         raise HTTPException(502, "AI extraction failed — check AWS credentials / "
                                  f"model access. Details: {str(e)[:300]}")
-
-    proposals: list[AiProposal] = []
-    for entry in extraction.entries:
-        if not (entry.yesterday or entry.today or entry.blockers):
-            continue
-        proposals.append(AiProposal(
-            transcript_id=t.id, user_id=match_user(entry.memberName, members),
-            kind="standup",
-            payload={"memberName": entry.memberName, "yesterday": entry.yesterday,
-                     "today": entry.today, "blockers": entry.blockers}))
-    for tu in extraction.taskUpdates:
-        uid = match_user(tu.memberName, members)
-        candidates = [x for x in member_tasks if not uid or x.user_id == uid]
-        title = tu.taskTitle.lower()
-        matched = next((x for x in candidates if x.title.lower() == title), None) or \
-            next((x for x in candidates
-                  if title in x.title.lower() or x.title.lower() in title), None)
-        proposals.append(AiProposal(
-            transcript_id=t.id, user_id=uid, kind="task_update",
-            payload={"memberName": tu.memberName, "taskTitle": tu.taskTitle,
-                     "matchedTaskId": str(matched.id) if matched else None,
-                     "newStatus": tu.newStatus, "percentComplete": tu.percentComplete,
-                     "update": tu.update, "blockers": tu.blockers}))
-    for nt in extraction.newTasks:
-        proposals.append(AiProposal(
-            transcript_id=t.id, user_id=match_user(nt.memberName, members),
-            kind="new_task",
-            payload={"memberName": nt.memberName, "taskTitle": nt.taskTitle,
-                     "note": nt.note}))
-    db.add_all(proposals)
-    t.summary = extraction.summary
-    t.processed_at = utcnow()
     db.commit()
     log_audit(db, actor=me, action="transcript.process", entity="transcript",
-              entity_id=str(t.id),
-              detail={"subject": subject, "source": source, "proposals": len(proposals)})
-    return {"ok": True, "transcriptId": str(t.id), "proposalCount": len(proposals)}
+              entity_id=result["transcriptId"],
+              detail={"subject": subject, "source": source,
+                      "proposals": result["proposalCount"]})
+    return {"ok": True, "transcriptId": result["transcriptId"],
+            "proposalCount": result["proposalCount"]}
 
 
 @router.get("/transcripts")
 def recent_transcripts(limit: int = 10, db: Session = Depends(get_db),
                        me: User = Depends(get_current_user)):
     _require_manager(db, me)
-    rows = db.execute(select(Transcript).order_by(desc(Transcript.created_at))
-                      .limit(min(limit, 50))).scalars().all()
+    rows = db.execute(
+        select(Transcript)
+        .where(Transcript.uploader_id.in_(visible_user_ids(db, me)))
+        .order_by(desc(Transcript.created_at))
+        .limit(min(limit, 50))).scalars().all()
     counts = dict(db.execute(
         select(AiProposal.transcript_id, func.count())
         .where(AiProposal.transcript_id.in_([r.id for r in rows]))

@@ -1,76 +1,12 @@
 import Link from "next/link";
-import { ChevronLeft, ChevronRight, Moon, Sparkles, Sun } from "lucide-react";
+import { ChevronLeft, ChevronRight, Sparkles } from "lucide-react";
 import { getMe, api } from "@/lib/api";
-import { upsertStandup } from "@/app/actions";
 import { dateLabel, shiftDate, todayKey } from "@/lib/utils";
 import { Avatar, Card, PageHeader } from "@/components/ui";
+import { StandupForm, TeamMoodTrend } from "@/components/mood-picker";
 import type { ApiStandup, ApiUser } from "@/lib/types";
 
 export const metadata = { title: "Standups" };
-
-function StandupForm({
-  userId,
-  date,
-  kind,
-  existing,
-  editable,
-}: {
-  userId: string;
-  date: string;
-  kind: "morning" | "evening";
-  existing?: ApiStandup;
-  editable: boolean;
-}) {
-  const labels =
-    kind === "morning"
-      ? { a: "Since last standup", b: "Today's plan" }
-      : { a: "Done today", b: "Tomorrow's plan" };
-  return (
-    <form action={upsertStandup} className="flex h-full flex-col gap-2">
-      <input type="hidden" name="userId" value={userId} />
-      <input type="hidden" name="date" value={date} />
-      <input type="hidden" name="kind" value={kind} />
-      <div className="flex items-center gap-1.5 text-xs font-semibold text-neutral-500">
-        {kind === "morning" ? (
-          <Sun className="h-3.5 w-3.5 text-amber-500" />
-        ) : (
-          <Moon className="h-3.5 w-3.5 text-indigo-500" />
-        )}
-        {kind === "morning" ? "Morning" : "Evening"}
-        {existing?.source === "ai" ? (
-          <span className="rounded bg-brand-50 px-1.5 py-0.5 text-[10px] font-medium text-brand-600">from transcript</span>
-        ) : null}
-      </div>
-      <textarea
-        name="yesterday"
-        rows={2}
-        placeholder={labels.a}
-        defaultValue={existing?.yesterday ?? ""}
-        disabled={!editable}
-        className="input text-xs"
-      />
-      <textarea
-        name="today"
-        rows={2}
-        placeholder={labels.b}
-        defaultValue={existing?.today ?? ""}
-        disabled={!editable}
-        className="input text-xs"
-      />
-      <textarea
-        name="blockers"
-        rows={1}
-        placeholder="Blockers (leave empty if none)"
-        defaultValue={existing?.blockers ?? ""}
-        disabled={!editable}
-        className="input text-xs"
-      />
-      {editable ? (
-        <button className="btn-ghost self-end px-3 py-1 text-xs">{existing ? "Update" : "Save"}</button>
-      ) : null}
-    </form>
-  );
-}
 
 export default async function StandupsPage({
   searchParams,
@@ -97,6 +33,7 @@ export default async function StandupsPage({
         subtitle={`${posted.size}/${members.length} posted on ${dateLabel(date)}`}
         actions={
           <div className="flex items-center gap-2">
+            {me.isManager ? <TeamMoodTrend /> : null}
             <div className="flex items-center gap-1 rounded-lg border border-line bg-white p-0.5">
               <Link href={`/standups?date=${shiftDate(date, -1)}`} className="rounded-md p-1.5 hover:bg-neutral-100">
                 <ChevronLeft className="h-4 w-4" />

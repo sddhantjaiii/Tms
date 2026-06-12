@@ -540,3 +540,140 @@ def test_people_flags_never_built_for_non_manager_saket(db, seeded):
     sid_flags = people_flags(db, seeded["siddhant"])
     assert any(f["userId"] == str(seeded["shivam"].id)
                and f["flag"] == "recurring_blocker" for f in sid_flags)
+
+
+# ---------------------------------------------------------------------------
+# Phase 6A — Goals/OKRs, agent keys, mood pulse, org-scoping, paste-unify
+# ---------------------------------------------------------------------------
+
+
+def test_saket_cannot_see_managers_goals(client, seeded, db):
+    """Goals are visible to the owner and their managers only. Saket — neither
+    owner nor manager-of-owner — must not read siddhant's goals; filtering into
+    them by ownerId is refused (403), never an empty leak of existence."""
+    from app.db.models import Goal
+    g = Goal(owner_id=seeded["siddhant"].id, title="Mgr OKR",
+             description="confidential manager objective")
+    db.add(g); db.flush()
+    login(client, "saket")
+    # filtering into the manager's goals -> 403 (or, defensively, an empty set)
+    res = client.get(f"/api/goals?ownerId={seeded['siddhant'].id}")
+    assert res.status_code == 403 or res.json() == []
+    # his own (unfiltered) list never contains the manager's goal
+    mine = client.get("/api/goals").json()
+    assert all(x["ownerId"] == str(seeded["saket"].id) for x in mine)
+    assert "confidential manager objective" not in str(mine)
+
+
+def test_saket_cannot_checkin_on_managers_goal(client, seeded, db):
+    """Checkins are owner-or-manager-of-owner. Saket can neither write progress
+    into siddhant's goal nor edit it — both 403 — and the goal stays untouched."""
+    from app.db.models import Goal, GoalCheckin
+    from sqlalchemy import select
+    g = Goal(owner_id=seeded["siddhant"].id, title="Mgr OKR")
+    db.add(g); db.flush()
+    login(client, "saket")
+    assert client.post(f"/api/goals/{g.id}/checkin",
+                       json={"progressPct": 99, "note": "forged"}).status_code == 403
+    assert client.patch(f"/api/goals/{g.id}",
+                        json={"title": "tampered"}).status_code == 403
+    # no checkin landed and the title is intact
+    assert db.execute(select(GoalCheckin).where(
+        GoalCheckin.goal_id == g.id)).scalars().all() == []
+    db.refresh(g)
+    assert g.title == "Mgr OKR"
+
+
+def test_saket_agent_key_is_always_his_own(client, seeded, db):
+    """An agent key is created for the CALLER, never for someone else — passing
+    a foreign userId in the body cannot mint a key on shivam's behalf, and the
+    raw key, used by an agent, files standups strictly as saket (source='agent'),
+    even if the agent names a different member in the standup body."""
+    from app.db.models import AgentKey, Standup
+    from sqlalchemy import select
+    import uuid
+    login(client, "saket")
+    created = client.post("/api/agent-keys",
+                          json={"label": "bot", "userId": str(seeded["shivam"].id)})
+    assert created.status_code == 200, created.text
+    k = db.get(AgentKey, uuid.UUID(created.json()["id"]))
+    assert k.user_id == seeded["saket"].id  # never shivam, whatever the body said
+    # the agent can ONLY file as its user — a foreign userId in the body is ignored
+    raw = created.json()["key"]
+    res = client.post("/api/agent/standup", headers={"X-Agent-Key": raw},
+                      json={"date": "2026-06-12", "kind": "morning",
+                            "userId": str(seeded["shivam"].id), "today": "agent work"})
+    assert res.status_code == 200, res.text
+    filed = db.execute(select(Standup).where(Standup.today == "agent work")).scalars().all()
+    assert len(filed) == 1
+    assert filed[0].user_id == seeded["saket"].id  # filed AS saket, not shivam
+    assert filed[0].source == "agent"
+
+
+def test_saket_cannot_read_team_mood_and_aggregate_never_leaks_individual(client, seeded, db):
+    """Team mood is manager-gated AND day-average only: saket (non-manager) is
+    refused outright, and a manager's trend exposes only {date, avgMood, count}
+    per day — never a per-person mood, name, or id (no single-member leak)."""
+    from app.db.models import Standup
+    from datetime import date
+    # use the evening slot — the `seeded` fixture already holds a morning standup
+    # for shivam, and (user_id, date, kind) is unique.
+    db.add(Standup(user_id=seeded["shivam"].id, date=date(2026, 6, 12), kind="evening",
+                   yesterday="x", today="y", mood=2))
+    db.add(Standup(user_id=seeded["saket"].id, date=date(2026, 6, 12), kind="evening",
+                   yesterday="x", today="y", mood=4))
+    db.flush()
+    # saket can't see the team trend at all (a non-manager would only see himself)
+    login(client, "saket")
+    assert client.get("/api/mood?from=2026-06-01&to=2026-06-30").status_code == 403
+    # nor does the standups list ever surface a peer's mood value to him
+    rows = client.get("/api/standups?from=2026-06-01&to=2026-06-30").json()
+    assert all(r["userId"] == str(seeded["saket"].id) for r in rows)
+    assert "mood" not in str(rows)
+    # the manager's aggregate is strictly day-average: no individual's mood leaks
+    login(client, "siddhant")
+    trend = client.get("/api/mood?from=2026-06-01&to=2026-06-30").json()
+    assert trend == [{"date": "2026-06-12", "avgMood": 3.0, "count": 2}]  # (2+4)/2
+    blob = str(trend).lower()
+    assert "userid" not in blob and "shivam" not in blob and "saket" not in blob
+
+
+def test_mid_manager_audit_excludes_out_of_subtree_actors(client, seeded, db):
+    """A non-admin manager's /api/audit is subtree-scoped: actions by users above
+    them (priti) or sideways are excluded, in-subtree actions (shivam) are kept,
+    and Saket — who manages no one — is refused the surface entirely."""
+    from app.db.models import AuditLog
+    db.add(AuditLog(actor_id=seeded["priti"].id, actor_name="Priti",
+                    action="secret.up", entity="x"))
+    db.add(AuditLog(actor_id=seeded["shivam"].id, actor_name="Shivam",
+                    action="report.act", entity="y"))
+    db.flush()
+    # saket isn't a manager -> already 403 (re-asserted as a Phase-6A gate)
+    login(client, "saket")
+    assert client.get("/api/audit").status_code == 403
+    # siddhant (mid-level manager, non-admin) sees shivam but NOT priti's row
+    login(client, "siddhant")
+    rows = client.get("/api/audit").json()
+    actors = {r["actorName"] for r in rows}
+    actions = {r["action"] for r in rows}
+    assert "Shivam" in actors and "report.act" in actions
+    assert "Priti" not in actors and "secret.up" not in actions
+
+
+def test_paste_unify_preserves_the_manager_gate(client, seeded, db, monkeypatch):
+    """Routing the old Assistant paste path through the ingest pipeline must keep
+    the manager gate: saket (manages no one) is 403 BEFORE any ingest/AI work, so
+    the unification never opened a back door for a non-manager to ingest."""
+    from app.agents.classify import Classification
+    # patch the AI bits so a would-be success never touches the network; the gate
+    # must fire before ingest is even reached.
+    monkeypatch.setattr(
+        "app.services.ingest.classify_meeting",
+        lambda *a, **k: (_ for _ in ()).throw(
+            AssertionError("ingest must not run for a non-manager")))
+    login(client, "saket")
+    res = client.post("/api/assistant/transcripts",
+                      data={"rawText": "Saket: did eval work", "kind": "morning",
+                            "meetingDate": "2026-06-12", "subject": "Standup"},
+                      files={"file": ("e.txt", b"")})
+    assert res.status_code == 403
