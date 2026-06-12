@@ -2,15 +2,33 @@ import Link from "next/link";
 import { AlertTriangle, ArrowRight, CheckCircle2, Moon, Sun } from "lucide-react";
 import { getMe, api } from "@/lib/api";
 import { completionRate, fmtPct, monthKey, monthLabel, dateLabel } from "@/lib/utils";
-import { Avatar, Card, PageHeader, Stat, StatusBadge, EmptyState } from "@/components/ui";
+import { Avatar, Card, Stat, StatusBadge, EmptyState } from "@/components/ui";
 import { PlannedVsCompletedChart, StatusDonut, ScoreTrendChart } from "@/components/charts";
 import { DigestPanel } from "@/components/digest-panel";
-import type { ApiDashboard } from "@/lib/types";
+import { BriefHero } from "@/components/brief-hero";
+import type { ApiBrief, ApiDashboard } from "@/lib/types";
+
+/** Local hour in the app timezone, computed server-side (stable for SSR). */
+function appHour(): number {
+  const tz = process.env.APP_TIMEZONE ?? "Asia/Kolkata";
+  const hour = new Intl.DateTimeFormat("en-US", {
+    timeZone: tz,
+    hour: "numeric",
+    hour12: false,
+  }).format(new Date());
+  return Number(hour) % 24;
+}
 
 export default async function DashboardPage() {
   const me = await getMe();
   const month = monthKey();
-  const dash = await api<ApiDashboard>(`/api/dashboard?month=${month}`);
+  const hour = appHour();
+  const kind = hour < 12 ? "morning" : "evening";
+  const greeting = `Good ${hour < 12 ? "morning" : hour < 17 ? "afternoon" : "evening"}, ${me.user.name.split(" ")[0]}`;
+  const [dash, brief] = await Promise.all([
+    api<ApiDashboard>(`/api/dashboard?month=${month}`),
+    api<ApiBrief | null>(`/api/brief?kind=${kind}`),
+  ]);
 
   const { stats, reviews, trend, blockers, standupsToday, recentAudit } = dash;
 
@@ -21,17 +39,19 @@ export default async function DashboardPage() {
 
   return (
     <>
-      <PageHeader
-        title={`Good ${new Date().getHours() < 12 ? "morning" : new Date().getHours() < 17 ? "afternoon" : "evening"}, ${me.user.name.split(" ")[0]}`}
-        subtitle={`${monthLabel(month)} · ${stats.activeMembers} ${stats.activeMembers === 1 ? "person" : "people"} in your view`}
-        actions={
-          me.isManager ? (
-            <Link href="/assistant" className="btn-primary">
-              Import standup transcript <ArrowRight className="h-4 w-4" />
-            </Link>
-          ) : undefined
-        }
-      />
+      <BriefHero brief={brief} kind={kind} greeting={greeting} />
+
+      <div className="mb-6 flex flex-wrap items-center justify-between gap-3">
+        <p className="text-sm text-neutral-500">
+          {monthLabel(month)} · {stats.activeMembers}{" "}
+          {stats.activeMembers === 1 ? "person" : "people"} in your view
+        </p>
+        {me.isManager ? (
+          <Link href="/assistant" className="btn-primary">
+            Import standup transcript <ArrowRight className="h-4 w-4" />
+          </Link>
+        ) : null}
+      </div>
 
       <div className="grid grid-cols-2 gap-4 lg:grid-cols-4">
         <Stat label="Active members" value={stats.activeMembers} />
