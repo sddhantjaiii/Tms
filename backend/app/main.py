@@ -63,3 +63,12 @@ app.include_router(meetings.router)
 
 from app.api import integrations
 app.include_router(integrations.router)
+
+from app.api import notes
+app.include_router(notes.router)
+
+from app.api import talking_points
+app.include_router(talking_points.router)
+
+from app.api import chat
+app.include_router(chat.router)

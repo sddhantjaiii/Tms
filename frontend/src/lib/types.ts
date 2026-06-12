@@ -175,6 +175,11 @@ export type ApiSearchHit = {
   subject: string | null; meetingDate: string;
 };
 
+export type ApiNote = {
+  id: string; subjectId: string; authorId: string; authorName: string;
+  body: string; noteDate: string; sharedWithManager: boolean; createdVia: string;
+};
+
 // Status constants (mirrored from the backend models)
 export const MONTHLY_STATUSES = ["On Track", "Delayed", "At Risk", "Completed", "Not Started"] as const;
 export const TASK_STATUSES = ["Not Started", "In Progress", "Blocked", "Done"] as const;
