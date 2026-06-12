@@ -6,7 +6,7 @@ from sqlalchemy import select
 from sqlalchemy.orm import Session, joinedload
 from app.core.deps import get_current_user, get_db
 from app.core.rbac import can_manage, visible_user_ids
-from app.db.models import Task, User, utcnow
+from app.db.models import TASK_STATUSES, Task, User, utcnow
 from app.services.audit import log_audit
 from app.services.dates import month_key
 
@@ -94,9 +94,13 @@ def update_task(task_id: uuid.UUID, body: TaskUpdate, db: Session = Depends(get_
     task = _load_task_checked(db, me, task_id)
     before = {"status": task.status, "pct": task.percent_complete}
     data = body.model_dump(exclude_unset=True)
-    if "title" in data and data["title"]:
-        task.title = data["title"]
+    # empty/cleared title keeps the old one — the auto-save UI submits single
+    # fields and relies on this (original app behavior)
+    if "title" in data and (data["title"] or "").strip():
+        task.title = data["title"].strip()
     if "status" in data and data["status"]:
+        if data["status"] not in TASK_STATUSES:
+            raise HTTPException(400, f"Invalid status: {data['status']}")
         task.status = data["status"]
     if task.status == "Done":
         task.percent_complete = 100
