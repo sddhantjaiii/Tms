@@ -1,11 +1,14 @@
-import NextAuth from "next-auth";
-import { authConfig } from "@/auth.config";
+import { NextRequest, NextResponse } from "next/server";
 
-// Edge-safe instance: decodes the session cookie, no DB access.
-export const { auth: middleware } = NextAuth(authConfig);
-
-export default middleware;
+export function middleware(req: NextRequest) {
+  const { pathname } = req.nextUrl;
+  if (pathname.startsWith("/login")) return NextResponse.next();
+  if (!req.cookies.get("pulse_session")) {
+    return NextResponse.redirect(new URL("/login", req.url));
+  }
+  return NextResponse.next();
+}
 
 export const config = {
-  matcher: ["/((?!api/auth|_next/static|_next/image|favicon.ico|.*\\.png$).*)"],
+  matcher: ["/((?!api|_next/static|_next/image|favicon.ico|.*\\.png$).*)"],
 };

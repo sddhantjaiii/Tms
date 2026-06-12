@@ -1,5 +1,4 @@
 import Link from "next/link";
-import { and, count, eq, inArray } from "drizzle-orm";
 import {
   Activity,
   LayoutDashboard,
@@ -12,39 +11,12 @@ import {
   Settings,
   LogOut,
 } from "lucide-react";
-import { signOut } from "@/auth";
-import { db, schema } from "@/db";
-import { getCurrentUser, getVisibleUserIds, isManager } from "@/lib/rbac";
+import { getMe } from "@/lib/api";
 import { Avatar } from "@/components/ui";
 import { NavLink } from "@/components/nav-link";
 
 export default async function AppLayout({ children }: { children: React.ReactNode }) {
-  const me = await getCurrentUser();
-  const manager = await isManager(me);
-
-  let pendingProposals = 0;
-  if (manager) {
-    const visible = await getVisibleUserIds(me);
-    const [row] = await db
-      .select({ n: count() })
-      .from(schema.aiProposals)
-      .where(eq(schema.aiProposals.status, "pending"));
-    // Admins review everything; managers only their subtree.
-    if (me.isAdmin) {
-      pendingProposals = row?.n ?? 0;
-    } else if (visible.length) {
-      const [scoped] = await db
-        .select({ n: count() })
-        .from(schema.aiProposals)
-        .where(
-          and(
-            eq(schema.aiProposals.status, "pending"),
-            inArray(schema.aiProposals.userId, visible)
-          )
-        );
-      pendingProposals = scoped?.n ?? 0;
-    }
-  }
+  const { user: me, isManager: manager, pendingProposals } = await getMe();
 
   const nav = [
     { href: "/", label: "Dashboard", icon: <LayoutDashboard className="h-4 w-4" /> },
@@ -97,7 +69,10 @@ export default async function AppLayout({ children }: { children: React.ReactNod
             <form
               action={async () => {
                 "use server";
-                await signOut({ redirectTo: "/login" });
+                const { cookies } = await import("next/headers");
+                (await cookies()).delete("pulse_session");
+                const { redirect } = await import("next/navigation");
+                redirect("/login");
               }}
             >
               <button
