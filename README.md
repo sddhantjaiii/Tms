@@ -164,13 +164,13 @@ Set it up in **Admin → Users → Reports to**: CEO has no manager; CTO reports
 
 ---
 
-## Known fast-follows (tracked for Phase 3)
+## Known fast-follows (next priority)
 
-Three list endpoints were ported 1:1 from the original app and remain org-wide rather than subtree-scoped. They expose metadata only and are deferred until Phase 3's private notes raise the stakes:
+Three list endpoints remain org-wide rather than subtree-scoped. They expose metadata only — and as of Phase 3, private-note bodies and subject ids are explicitly excluded from every one of them (note audit rows carry only `{shared}`). Subtree-scoping them is now the top fast-follow:
 
 - Dashboard `recentAudit` is org-wide for every user (actor + action name only).
-- `GET /api/audit` is manager-gated but not subtree-scoped, and rows include `detail` payloads.
-- `GET /api/assistant/transcripts` and the meeting list show managers transcript subjects/summaries beyond their own subtree uploads. (Search, meeting detail, and chunk access ARE subtree-scoped — verified by the Saket suite.)
+- `GET /api/audit` is manager-gated but not subtree-scoped, and rows include `detail` payloads (note/chat rows are scrubbed of bodies and subject ids; other entities' details are still org-wide).
+- `GET /api/assistant/transcripts` and the meeting list show managers transcript subjects/summaries beyond their own subtree uploads. (Search, meeting detail, chunk access, **and all private-note reads** ARE subtree-scoped — verified by the Saket suite.)
 
 ## Roadmap
 

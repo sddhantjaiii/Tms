@@ -41,6 +41,8 @@ def add_tp(body: TPIn, db: Session = Depends(get_db),
            me: User = Depends(get_current_user)):
     if not body.body.strip():
         raise HTTPException(400, "Talking point required")
+    if not db.get(User, body.withUserId):
+        raise HTTPException(400, "Unknown person")  # avoid a raw FK 500
     t = TalkingPoint(owner_id=me.id, with_user_id=body.withUserId, body=body.body.strip(),
                      source_type="manual")
     db.add(t); db.commit(); db.refresh(t)

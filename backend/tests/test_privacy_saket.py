@@ -262,3 +262,37 @@ def test_saket_copilot_tools_are_self_scoped(client, seeded, db):
     assert "manage" in note_result.lower() or "can only" in note_result.lower()
     snap = ct._team_snapshot(ctx)
     assert "Shivam" not in snap and "Siddhant" not in snap
+
+
+def test_subject_cannot_read_shared_note_after_reorg(client, seeded, db):
+    """A shared note about a subject must stay hidden from the subject even if a
+    later reorg makes the subject their author's manager (the C1 regression)."""
+    from app.db.models import PrivateNote
+    from datetime import date
+    # siddhant writes a SHARED note about shivam
+    n = PrivateNote(author_id=seeded["siddhant"].id, subject_id=seeded["shivam"].id,
+                    body="REORG-LEAK-PROBE shared concern", note_date=date(2026, 6, 13),
+                    shared_with_manager=True)
+    db.add(n)
+    # reorg: shivam becomes siddhant's manager
+    seeded["siddhant"].manager_id = seeded["shivam"].id
+    db.flush()
+    login(client, "shivam")
+    seen = client.get(f"/api/notes?subjectId={seeded['shivam'].id}").json()
+    assert all("REORG-LEAK-PROBE" not in (x.get("body") or "") for x in seen)
+    assert seen == []  # shivam still sees nothing about himself
+
+
+def test_admin_author_note_about_own_manager_stays_hidden(client, seeded, db):
+    """An admin can note anyone; a shared note about the admin's own manager must
+    not become readable by that manager (the other C1 path)."""
+    from app.db.models import PrivateNote
+    from datetime import date
+    seeded["siddhant"].is_admin = True  # admin can note up-chain
+    n = PrivateNote(author_id=seeded["siddhant"].id, subject_id=seeded["satish"].id,
+                    body="ADMIN-LEAK-PROBE", note_date=date(2026, 6, 13),
+                    shared_with_manager=True)
+    db.add(n); db.flush()
+    login(client, "satish")  # satish is the subject AND siddhant's manager
+    seen = client.get(f"/api/notes?subjectId={seeded['satish'].id}").json()
+    assert all("ADMIN-LEAK-PROBE" not in (x.get("body") or "") for x in seen)

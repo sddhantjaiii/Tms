@@ -1,13 +1,12 @@
 """Copilot tools. Every tool re-enforces RBAC from the calling user in
 invocation_state — the LLM can never reach outside the caller's subtree."""
-import uuid
-from datetime import date
 from sqlalchemy import select
 from sqlalchemy.orm import Session
 from strands import tool, ToolContext
 from app.core.rbac import can_manage, is_manager, visible_user_ids
-from app.db.models import (MonthlyReview, PrivateNote, Standup, TalkingPoint, Task,
+from app.db.models import (MonthlyReview, PrivateNote, TalkingPoint, Task,
                            Transcript, User)
+from app.services.audit import log_audit
 from app.services.chunks import search_chunks
 from app.services.dates import month_key, today_key
 
@@ -60,11 +59,14 @@ def _record_private_note(subject_name: str, body: str, share_with_manager: bool,
     if not subject:
         return f"Couldn't find a team member named '{subject_name}' in your team."
     if not can_manage(db, me, subject.id):
-        return f"You can only record private notes about people you manage."
+        return "You can only record private notes about people you manage."
     n = PrivateNote(author_id=me.id, subject_id=subject.id, body=body.strip(),
                     note_date=today_key(), shared_with_manager=share_with_manager,
                     created_via="chat")
-    db.add(n); db.commit()
+    db.add(n); db.commit(); db.refresh(n)
+    # audit parity with the UI path: log the act (via AI), never the body or subject
+    log_audit(db, actor=me, via_ai=True, action="note.create", entity="private_note",
+              entity_id=str(n.id), detail={"shared": share_with_manager})
     extra = " (shared with your manager)" if share_with_manager else " (private to you)"
     return f"Recorded a private note about {subject.name}{extra}."
 

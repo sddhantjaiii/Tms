@@ -1,5 +1,4 @@
 import uuid
-from datetime import date
 from sqlalchemy import or_, select
 from sqlalchemy.orm import Session, joinedload
 from app.db.models import PrivateNote, User
@@ -16,15 +15,19 @@ def visible_notes_about(db: Session, viewer: User, subject_id: uuid.UUID) -> lis
     """Notes the viewer may see about subject_id:
        - notes the viewer authored, OR
        - notes that are shared AND whose author reports DIRECTLY to the viewer.
-       The subject themselves matches neither branch, so they see nothing about
-       themselves that someone else wrote."""
+       HARD INVARIANT: a note ABOUT the viewer that someone else wrote is never
+       visible, no matter how the org chart is later rearranged (a reorg that
+       makes the subject their author's manager must NOT expose the shared note).
+       Only the subject's own self-authored notes (author == viewer) ever surface."""
     return db.execute(
         select(PrivateNote).options(joinedload(PrivateNote.author))
         .join(User, User.id == PrivateNote.author_id)
         .where(PrivateNote.subject_id == subject_id)
         .where(or_(
             PrivateNote.author_id == viewer.id,
-            (PrivateNote.shared_with_manager.is_(True)) & (User.manager_id == viewer.id),
+            (PrivateNote.shared_with_manager.is_(True))
+            & (User.manager_id == viewer.id)
+            & (PrivateNote.subject_id != viewer.id),  # never a note about the viewer
         ))
         .order_by(PrivateNote.note_date.desc())
     ).scalars().all()

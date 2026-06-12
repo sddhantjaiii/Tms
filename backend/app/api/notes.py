@@ -42,10 +42,11 @@ def create_note(body: NoteIn, db: Session = Depends(get_db),
                     note_date=body.noteDate or today_key(),
                     shared_with_manager=body.sharedWithManager, created_via="ui")
     db.add(n); db.commit(); db.refresh(n)
-    # audit records the ACT, never the body (spec §3 hard rule)
+    # audit records the ACT only — never the body AND never the subject, so the
+    # org-wide audit log can't reveal to a manager-subject that a note exists
+    # about them (spec §3 hard rule)
     log_audit(db, actor=me, action="note.create", entity="private_note",
-              entity_id=str(n.id), detail={"subjectId": str(body.subjectId),
-                                           "shared": body.sharedWithManager})
+              entity_id=str(n.id), detail={"shared": body.sharedWithManager})
     db.refresh(n, attribute_names=["author"])
     return note_out(n)
 
