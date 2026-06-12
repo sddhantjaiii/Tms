@@ -63,3 +63,6 @@ app.include_router(meetings.router)
 
 from app.api import integrations
 app.include_router(integrations.router)
+
+from app.api import notes
+app.include_router(notes.router)
