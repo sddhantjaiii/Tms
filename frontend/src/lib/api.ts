@@ -45,3 +45,11 @@ export type Me = {
 };
 
 export const getMe = () => api<Me>("/api/me");
+
+/** Session probe that never redirects — for the login page, where a stale
+ * cookie must show the form (cookie-presence checks cause redirect loops). */
+export async function getMeOrNull(): Promise<Me | null> {
+  const cookie = (await cookies()).toString();
+  const res = await fetch(`${BASE}/api/me`, { headers: { cookie }, cache: "no-store" });
+  return res.ok ? ((await res.json()) as Me) : null;
+}

@@ -1,13 +1,14 @@
 import { redirect } from "next/navigation";
-import { cookies } from "next/headers";
 import { Activity } from "lucide-react";
+import { getMeOrNull } from "@/lib/api";
 import { LoginForm } from "./login-form";
 
 export const metadata = { title: "Sign in" };
 
 export default async function LoginPage() {
-  const jar = await cookies();
-  if (jar.get("pulse_session")) redirect("/");
+  // validate against the backend — a stale cookie must show the form, not
+  // bounce back to / (which would 401 → /login → / in a loop)
+  if (await getMeOrNull()) redirect("/");
 
   return (
     <main className="flex min-h-screen items-center justify-center bg-[#101218] p-6">
