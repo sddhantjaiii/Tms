@@ -1,5 +1,5 @@
 import { notFound } from "next/navigation";
-import { Moon, Sun } from "lucide-react";
+import { Award, MessageSquareHeart, Moon, Sun } from "lucide-react";
 import { getMe, api } from "@/lib/api";
 import { changeOwnPassword, upsertMonthlyReview } from "@/app/actions";
 import { completionRate, fmtPct, monthKey, monthLabel, dateLabel, shiftDate, todayKey } from "@/lib/utils";
@@ -7,7 +7,7 @@ import { Avatar, Card, PageHeader, ScorePill, StatusBadge, EmptyState } from "@/
 import { MONTHLY_STATUSES } from "@/lib/types";
 import { TaskList, AddTaskForm } from "@/components/task-table";
 import { MonthNav } from "@/components/month-nav";
-import type { ApiUser, ApiTask, ApiReview, ApiStandup, ApiNote } from "@/lib/types";
+import type { ApiUser, ApiTask, ApiReview, ApiStandup, ApiNote, ApiAward, ApiFeedback } from "@/lib/types";
 import { NotesPanel } from "@/components/notes-panel";
 
 export default async function MemberPage({
@@ -30,16 +30,35 @@ export default async function MemberPage({
   }
 
   const manages = member.canManage;
+  const isSelf = me.user.id === id;
+  const selfOrManager = isSelf || manages;
 
   const thirtyDaysAgo = shiftDate(todayKey(), -30);
   const today = todayKey();
 
-  const [tasks, allReviews, standupEntries, notes] = await Promise.all([
+  const [tasks, allReviews, standupEntries, notes, awards, feedback] = await Promise.all([
     api<ApiTask[]>(`/api/tasks?month=${month}&userId=${id}`),
     api<ApiReview[]>(`/api/reviews?userId=${id}`),
     api<ApiStandup[]>(`/api/standups?from=${thirtyDaysAgo}&to=${today}`),
     api<ApiNote[]>(`/api/notes?subjectId=${id}`),
+    api<ApiAward[]>(`/api/awards?toUserId=${id}`),
+    selfOrManager
+      ? api<ApiFeedback[]>(`/api/feedback?toUserId=${id}&box=received`)
+      : Promise.resolve([] as ApiFeedback[]),
   ]);
+
+  // Group issued public awards by value for the badge strip tally.
+  const badgeAwards = awards.filter((a) => a.status === "issued" && a.visibility === "public");
+  const badgesByValue = badgeAwards.reduce<Record<string, { value: ApiAward; count: number }>>((acc, a) => {
+    const cur = acc[a.valueKey];
+    if (cur) cur.count += 1;
+    else acc[a.valueKey] = { value: a, count: 1 };
+    return acc;
+  }, {});
+  const badgeStrip = Object.values(badgesByValue).sort((x, y) => y.count - x.count);
+  const recentFeedback = [...feedback]
+    .sort((a, b) => b.createdAt.localeCompare(a.createdAt))
+    .slice(0, 6);
 
   const review = allReviews.find((r) => r.month === month) ?? null;
   const pastReviews = [...allReviews].sort((a, b) => b.month.localeCompare(a.month)).slice(0, 12);
@@ -144,6 +163,64 @@ export default async function MemberPage({
             <EmptyState title="No review for this month yet" />
           )}
         </Card>
+      </div>
+
+      <div className="mt-4 grid gap-4 lg:grid-cols-2">
+        <Card className="card-pad">
+          <div className="mb-3 flex items-center gap-2">
+            <Award className="h-3.5 w-3.5 text-amber-500" />
+            <h3 className="section-title">Recognition</h3>
+            <span className="text-[11px] text-neutral-400">— public badges {member.name} has earned</span>
+          </div>
+          {badgeStrip.length === 0 ? (
+            <p className="text-xs text-neutral-400">No badges yet.</p>
+          ) : (
+            <div className="flex flex-wrap gap-2">
+              {badgeStrip.map((b) => (
+                <span key={b.value.valueKey} className={`bdg ${b.value.valueColorClass} inline-flex items-center gap-1.5`}>
+                  <i className={`ti ${b.value.valueIcon}`} aria-hidden />
+                  {b.value.valueLabel}
+                  <span className="ml-0.5 rounded-full bg-black/10 px-1.5 text-[11px] font-semibold tabular-nums">{b.count}</span>
+                </span>
+              ))}
+            </div>
+          )}
+        </Card>
+
+        {selfOrManager ? (
+          <Card className="card-pad">
+            <div className="mb-3 flex items-center gap-2">
+              <MessageSquareHeart className="h-3.5 w-3.5 text-rose-500" />
+              <h3 className="section-title">Recent feedback</h3>
+              <span className="text-[11px] text-neutral-400">— {isSelf ? "feedback you've received" : `received by ${member.name}`}</span>
+            </div>
+            {recentFeedback.length === 0 ? (
+              <p className="text-xs text-neutral-400">No feedback yet.</p>
+            ) : (
+              <ul className="space-y-2.5">
+                {recentFeedback.map((f) => (
+                  <li key={f.id} className="rounded-xl border border-line/70 p-3">
+                    <div className="mb-1.5 flex flex-wrap items-center gap-2 text-[11px] text-neutral-400">
+                      <span className="badge bg-neutral-100 text-neutral-600">{f.type.replace("_", " ")}</span>
+                      {dateLabel(f.createdAt.slice(0, 10))} · {f.fromUserName}
+                    </div>
+                    {f.ratings && Object.keys(f.ratings).length > 0 ? (
+                      <div className="mb-1.5 flex flex-wrap gap-1.5">
+                        {Object.entries(f.ratings).map(([key, score]) => (
+                          <span key={key} className="inline-flex items-center gap-1 rounded bg-neutral-50 px-1.5 py-0.5 text-[11px] text-neutral-600">
+                            <span className="capitalize">{key.replace("_", " ")}</span>
+                            <span className="font-semibold tabular-nums text-amber-600">{score}/5</span>
+                          </span>
+                        ))}
+                      </div>
+                    ) : null}
+                    {f.body ? <p className="text-sm text-neutral-700">{f.body}</p> : null}
+                  </li>
+                ))}
+              </ul>
+            )}
+          </Card>
+        ) : null}
       </div>
 
       {manages && me.user.id !== id ? (

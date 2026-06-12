@@ -4,11 +4,12 @@ from sqlalchemy import select
 from sqlalchemy.orm import Session
 from strands import tool, ToolContext
 from app.core.rbac import can_manage, is_manager, visible_user_ids
-from app.db.models import (MonthlyReview, PrivateNote, TalkingPoint, Task,
-                           Transcript, User)
+from app.db.models import (CompanyValue, MonthlyReview, PrivateNote,
+                           TalkingPoint, Task, Transcript, User)
 from app.services.audit import log_audit
 from app.services.chunks import search_chunks
 from app.services.dates import month_key, today_key
+from app.services.recognition import create_award
 
 
 def _ctx_parts(tool_context: ToolContext) -> tuple[Session, User]:
@@ -128,6 +129,30 @@ def _add_talking_point(with_member_name: str, body: str, tool_context: ToolConte
     return f"Added a talking point for your next 1:1 with {target.name}."
 
 
+def _award_badge(member_name: str, value_key: str, note: str | None,
+                 tool_context: ToolContext) -> str:
+    db, me = _ctx_parts(tool_context)
+    # resolve by name in the full org (the approval rule enforces RBAC next)
+    member = _resolve_any_user(db, member_name)
+    if not member:
+        return f"Couldn't find a team member named '{member_name}'."
+    values = db.execute(select(CompanyValue).where(CompanyValue.active)
+                        .order_by(CompanyValue.sort_order)).scalars().all()
+    key = value_key.strip().lower()
+    value = next((v for v in values if v.key.lower() == key), None)
+    if not value:
+        keys = ", ".join(v.key for v in values)
+        return f"'{value_key}' isn't a valid company value. Valid keys: {keys}."
+    award = create_award(db, me, member.id, value, (note or "").strip() or None,
+                         "public", source="copilot")
+    log_audit(db, actor=me, via_ai=True, action="badge.award", entity="badge_award",
+              entity_id=str(award.id), detail={"value": value.key})
+    if award.status == "issued":
+        return f"Awarded a {value.label} badge to {member.name} — it's been issued."
+    return (f"A {value.label} badge for {member.name} has been sent to their manager "
+            "for approval.")
+
+
 # ---- strands tool wrappers ----
 
 @tool(context=True)
@@ -176,4 +201,20 @@ def add_talking_point(with_member_name: str, body: str, tool_context: ToolContex
     return _add_talking_point(with_member_name, body, tool_context)
 
 
-ALL_TOOLS = [record_private_note, team_snapshot, search_transcripts, add_talking_point]
+@tool(context=True)
+def award_badge(member_name: str, value_key: str, note: str | None,
+                tool_context: ToolContext) -> str:
+    """Award a company-values recognition badge to a team member. If the caller manages
+    the recipient and it's a standard value, the badge is issued immediately; otherwise
+    it's routed to the recipient's manager for approval.
+
+    Args:
+        member_name: who to recognize
+        value_key: the company value key (e.g. customer_first, velocity, ownership)
+        note: optional context describing why they earned it
+    """
+    return _award_badge(member_name, value_key, note, tool_context)
+
+
+ALL_TOOLS = [record_private_note, team_snapshot, search_transcripts, add_talking_point,
+             award_badge]

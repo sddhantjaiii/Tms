@@ -4,6 +4,7 @@ from sqlalchemy.orm import Session
 from app.agents.classify import classify_meeting
 from app.agents.extraction import extract_from_transcript
 from app.agents.project_extract import detect_new_project
+from app.agents.recognition_detect import detect_recognitions
 from app.api.assistant import match_user  # reuse the fuzzy matcher
 from app.core.rbac import visible_user_ids
 from app.db.models import AiProposal, Meeting, Task, Transcript, User, utcnow
@@ -79,6 +80,21 @@ def ingest_transcript(db: Session, *, owner: User, raw_text: str, subject: str,
                 payload={"name": dp.name, "description": dp.description,
                          "sourceMeetingSubject": subject}))
         transcript.summary = dp.description or None
+
+    # AI-detected recognition: for ANY classification, also scan for praise-worthy
+    # moments and emit badge_suggestion proposals. A detection failure must never
+    # break ingest, so wrap the whole pass.
+    try:
+        for kudos in detect_recognitions(raw_text, [m.name for m in members]):
+            uid = match_user(kudos.memberName, members)
+            if not uid:
+                continue
+            proposals.append(AiProposal(
+                transcript_id=transcript.id, user_id=uid, kind="badge_suggestion",
+                payload={"toMemberName": kudos.memberName, "valueKey": kudos.valueKey,
+                         "note": kudos.note, "evidenceQuote": kudos.quote}))
+    except Exception:
+        pass
 
     if proposals:
         db.add_all(proposals)
