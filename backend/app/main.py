@@ -30,3 +30,6 @@ app.include_router(standups.router)
 
 from app.api import tasks
 app.include_router(tasks.router)
+
+from app.api import reviews
+app.include_router(reviews.router)
