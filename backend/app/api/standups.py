@@ -7,7 +7,7 @@ from sqlalchemy.dialects.postgresql import insert as pg_insert
 from sqlalchemy.orm import Session, joinedload
 from app.core.deps import get_current_user, get_db
 from app.core.rbac import can_manage, visible_user_ids
-from app.db.models import Standup, User
+from app.db.models import Standup, User, utcnow
 from app.services.audit import log_audit
 
 router = APIRouter(prefix="/api", tags=["standups"])
@@ -57,7 +57,7 @@ def upsert_standup(body: StandupIn, db: Session = Depends(get_db),
     ).on_conflict_do_update(
         index_elements=["user_id", "date", "kind"],
         set_={"yesterday": clean(body.yesterday), "today": clean(body.today),
-              "blockers": clean(body.blockers)},
+              "blockers": clean(body.blockers), "updated_at": utcnow()},
     )
     db.execute(stmt)
     db.commit()
