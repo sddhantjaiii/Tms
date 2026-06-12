@@ -69,3 +69,6 @@ app.include_router(notes.router)
 
 from app.api import talking_points
 app.include_router(talking_points.router)
+
+from app.api import chat
+app.include_router(chat.router)
