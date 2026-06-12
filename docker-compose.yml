@@ -1,8 +1,17 @@
 services:
+  backend:
+    build: ./backend
+    env_file: backend/.env    # DATABASE_URL (Neon), AUTH_SECRET, AWS_*, FRONTEND_ORIGIN
+    ports: ["8000:8000"]
+  frontend:
+    build: ./frontend
+    environment:
+      BACKEND_URL: http://backend:8000   # container-network URL (overrides frontend/.env)
+    ports: ["3000:3000"]
+    depends_on: [backend]
   db-test:
     image: pgvector/pgvector:pg16
     environment:
       POSTGRES_PASSWORD: test
-    ports:
-      - "5433:5432"
+    ports: ["5433:5432"]
     profiles: ["test"]
