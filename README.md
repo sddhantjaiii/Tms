@@ -155,3 +155,13 @@ Set it up in **Admin → Users → Reports to**: CEO has no manager; CTO reports
 ## Phase 2 note
 
 Microsoft 365 sign-in and Teams transcript auto-fetch are scoped to Phase 2. When enabled, they will appear as Integrations in the UI — no env vars need to be set for Phase 1.
+
+## Known fast-follows (tracked for Phase 2)
+
+Three behaviors were ported 1:1 from the original app and are intentionally unchanged in Phase 1, but conflict with the spec's "scope every list by subtree" rule once more sensitive data lands:
+
+- Dashboard `recentAudit` is org-wide for every user (metadata only — actor + action name).
+- `GET /api/audit` is manager-gated but not subtree-scoped, and rows include `detail` payloads.
+- `GET /api/assistant/transcripts` shows all managers all transcript subjects/summaries.
+
+All three get scoped when Phase 2's meeting classification and Phase 3's private notes arrive.
