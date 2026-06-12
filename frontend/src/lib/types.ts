@@ -74,7 +74,7 @@ export type ApiProposal = {
   transcriptId: string;
   userId: string | null;
   userName: string | null;
-  kind: string; // standup | task_update | new_task
+  kind: string; // standup | task_update | new_task | new_project
   payload: {
     memberName?: string;
     yesterday?: string;
@@ -86,6 +86,10 @@ export type ApiProposal = {
     percentComplete?: number;
     update?: string;
     note?: string;
+    // new_project
+    name?: string;
+    description?: string;
+    sourceMeetingSubject?: string;
   };
   status: string;
   meetingDate: string;

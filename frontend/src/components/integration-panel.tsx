@@ -30,7 +30,16 @@ export function IntegrationPanel({ microsoft }: { microsoft: ApiIntegration | nu
       </div>
       <div className="flex gap-2">
         <button className="btn-ghost" disabled={busy}
-          onClick={() => start(async () => { setMsg(null); const r = await fetch("/api/integrations/microsoft/sync", { method: "POST" }); const j = await r.json(); setMsg(r.ok ? `Synced — ${j.ingested ?? 0} new meeting(s).` : (j.detail ?? "Sync failed")); router.refresh(); })}>
+          onClick={() => start(async () => {
+            setMsg(null);
+            const r = await fetch("/api/integrations/microsoft/sync", { method: "POST" });
+            const j = await r.json();
+            // sync returns 200 with {ingested, error?} even on a soft failure
+            if (!r.ok) setMsg(j.detail ?? "Sync failed");
+            else if (j.error) setMsg(`Couldn't sync: ${j.error}`);
+            else setMsg(`Synced — ${j.ingested ?? 0} new meeting(s).`);
+            router.refresh();
+          })}>
           {busy ? <Loader2 className="h-4 w-4 animate-spin" /> : <RefreshCw className="h-4 w-4" />} Sync now
         </button>
         <button className="btn-ghost text-rose-600" onClick={() => call("/api/integrations/microsoft", "DELETE")}>
