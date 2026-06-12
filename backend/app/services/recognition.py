@@ -1,7 +1,7 @@
 import uuid
 from datetime import timedelta
 from sqlalchemy import and_, select
-from sqlalchemy.orm import Session, joinedload
+from sqlalchemy.orm import Session
 from app.core.rbac import can_manage
 from app.db.models import BadgeAward, CompanyValue, Feedback, FeedbackRequest, User, utcnow
 

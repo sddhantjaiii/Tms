@@ -40,6 +40,8 @@ class User(Base):
                                                 server_default=text("100"))
     project_id: Mapped[uuid.UUID | None] = mapped_column(
         UUID(as_uuid=True), ForeignKey("projects.id", ondelete="SET NULL"))
+    allocation_manual: Mapped[bool] = mapped_column(Boolean, nullable=False, default=True,
+                                                    server_default=text("true"))
     created_at: Mapped[datetime] = mapped_column(DateTime, nullable=False,
                                                  default=utcnow,
                                                  server_default=text("now()"))
@@ -73,6 +75,8 @@ class MonthlyReview(Base):
     core_tasks: Mapped[str | None] = mapped_column(Text)
     allocation_pct: Mapped[int] = mapped_column(Integer, nullable=False, default=100,
                                                 server_default=text("100"))
+    allocation_manual: Mapped[bool] = mapped_column(Boolean, nullable=False, default=True,
+                                                    server_default=text("true"))
     status: Mapped[str] = mapped_column(Text, nullable=False, default="On Track",
                                         server_default="On Track")
     tasks_planned: Mapped[int] = mapped_column(Integer, nullable=False, default=0,
@@ -414,6 +418,46 @@ class FeedbackRequest(Base):
     requester: Mapped[User] = relationship(foreign_keys=[requester_id])
     target: Mapped[User] = relationship(foreign_keys=[target_id])
     __table_args__ = (Index("freq_target_status_idx", "target_id", "status"),)
+
+
+class Brief(Base):
+    __tablename__ = "briefs"
+    id: Mapped[uuid.UUID] = uuid_pk()
+    recipient_id: Mapped[uuid.UUID] = mapped_column(UUID(as_uuid=True), ForeignKey("users.id", ondelete="CASCADE"), nullable=False)
+    brief_date: Mapped[date] = mapped_column(Date, nullable=False)
+    kind: Mapped[str] = mapped_column(Text, nullable=False)  # morning | evening
+    content_md: Mapped[str] = mapped_column(Text, nullable=False)
+    source_refs: Mapped[list | None] = mapped_column(JSONB)   # [{entity, entityId, label}]
+    generated_at: Mapped[datetime] = mapped_column(DateTime, nullable=False, default=utcnow, server_default=text("now()"))
+    __table_args__ = (UniqueConstraint("recipient_id", "brief_date", "kind", name="briefs_recipient_date_kind_idx"),)
+
+
+class Rollup(Base):
+    __tablename__ = "rollups"
+    id: Mapped[uuid.UUID] = uuid_pk()
+    manager_id: Mapped[uuid.UUID] = mapped_column(UUID(as_uuid=True), ForeignKey("users.id", ondelete="CASCADE"), nullable=False)
+    roll_date: Mapped[date] = mapped_column(Date, nullable=False)
+    kind: Mapped[str] = mapped_column(Text, nullable=False, default="evening", server_default="evening")
+    summary_md: Mapped[str] = mapped_column(Text, nullable=False)
+    source_standup_ids: Mapped[list | None] = mapped_column(JSONB)
+    status: Mapped[str] = mapped_column(Text, nullable=False, default="draft", server_default="draft")  # draft | approved
+    approved_at: Mapped[datetime | None] = mapped_column(DateTime)
+    created_at: Mapped[datetime] = mapped_column(DateTime, nullable=False, default=utcnow, server_default=text("now()"))
+    __table_args__ = (UniqueConstraint("manager_id", "roll_date", "kind", name="rollups_manager_date_kind_idx"),)
+
+
+class UtilizationSignal(Base):
+    __tablename__ = "utilization_signals"
+    id: Mapped[uuid.UUID] = uuid_pk()
+    user_id: Mapped[uuid.UUID] = mapped_column(UUID(as_uuid=True), ForeignKey("users.id", ondelete="CASCADE"), nullable=False)
+    signal_date: Mapped[date] = mapped_column(Date, nullable=False)
+    project_id: Mapped[uuid.UUID | None] = mapped_column(UUID(as_uuid=True), ForeignKey("projects.id", ondelete="SET NULL"))
+    project_name: Mapped[str | None] = mapped_column(Text)
+    effort_pct: Mapped[int] = mapped_column(Integer, nullable=False)
+    rationale: Mapped[str | None] = mapped_column(Text)
+    source_standup_id: Mapped[uuid.UUID | None] = mapped_column(UUID(as_uuid=True))
+    created_at: Mapped[datetime] = mapped_column(DateTime, nullable=False, default=utcnow, server_default=text("now()"))
+    __table_args__ = (Index("utilsig_user_date_idx", "user_id", "signal_date"),)
 
 
 FEEDBACK_TYPES = ["top_down", "peer", "upward", "kudos"]

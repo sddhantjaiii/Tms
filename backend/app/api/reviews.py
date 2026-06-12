@@ -43,15 +43,18 @@ def review_out(r: MonthlyReview) -> dict:
 
 
 @router.get("/reviews")
-def list_reviews(month: date, userId: uuid.UUID | None = None,
+def list_reviews(month: date | None = None, userId: uuid.UUID | None = None,
                  db: Session = Depends(get_db), me: User = Depends(get_current_user)):
     ids = visible_user_ids(db, me)
     q = (select(MonthlyReview).options(joinedload(MonthlyReview.user))
-         .where(MonthlyReview.month == month, MonthlyReview.user_id.in_(ids)))
+         .where(MonthlyReview.user_id.in_(ids)))
+    if month:  # omit month → full history (the member page's perf-history table)
+        q = q.where(MonthlyReview.month == month)
     if userId:
         if userId not in set(ids):
             raise HTTPException(403, "Not allowed")
         q = q.where(MonthlyReview.user_id == userId)
+    q = q.order_by(MonthlyReview.month.desc())
     return [review_out(r) for r in db.execute(q).scalars().all()]
 
 

@@ -170,11 +170,6 @@ export type ApiMeeting = {
   classification: string | null; hasTranscript: boolean; transcriptId: string | null;
   source: string; status: string;
 };
-export type ApiSearchHit = {
-  transcriptId: string; chunkIdx: number; text: string;
-  subject: string | null; meetingDate: string;
-};
-
 export type ApiNote = {
   id: string; subjectId: string; authorId: string; authorName: string;
   body: string; noteDate: string; sharedWithManager: boolean; createdVia: string;
@@ -185,6 +180,11 @@ export type ApiAward = { id:string; fromUserId:string; fromUserName:string; toUs
 export type ApiFeedback = { id:string; toUserId:string; toUserName:string; projectId:string|null; type:string; ratings:Record<string,number>|null; body:string|null; anonymous:boolean; createdAt:string; fromUserId:string|null; fromUserName:string };
 export type ApiFeedbackRequest = { id:string; cycleLabel:string; requesterId:string; requesterName:string; targetId:string; targetName:string; kind:string; dueDate:string|null; status:string; createdAt:string };
 export type ApiLeaderboardRow = { userId:string; userName:string; count:number; byValue:Record<string,number> };
+
+export type ApiBrief = { id:string; recipientId:string; briefDate:string; kind:string; contentMd:string; sourceRefs:{entity:string;entityId:string;label:string}[]|null; generatedAt:string };
+export type ApiRollup = { id:string; managerId:string; rollDate:string; kind:string; summaryMd:string; sourceStandupIds:string[]|null; status:string; approvedAt:string|null; createdAt:string };
+export type ApiUtilization = { userId:string; month:string; derivedPct:number|null; manual:boolean; manualPct:number; byProject:{projectName:string;effortPct:number;rationale:string|null}[]; };
+export type ApiCalendarDay = { date:string; meetings:ApiMeeting[] };
 
 // Status constants (mirrored from the backend models)
 export const MONTHLY_STATUSES = ["On Track", "Delayed", "At Risk", "Completed", "Not Started"] as const;

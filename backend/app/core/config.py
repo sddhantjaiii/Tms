@@ -23,6 +23,7 @@ class Settings(BaseSettings):
     FRONTEND_ORIGIN: str = "http://localhost:3000"  # CORS
     COOKIE_SECURE: bool = False  # set true behind HTTPS in prod
     SESSION_TTL_DAYS: int = 7
+    SCHEDULER_ENABLED: bool = True  # conftest sets false so cron jobs never start in tests
 
     @property
     def microsoft_enabled(self) -> bool:

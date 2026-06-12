@@ -45,3 +45,13 @@ def test_perf_score_clamped(client, org):
     put_review(client, str(org["saket"].id), perfScore=9.0)
     rows = client.get("/api/reviews?month=2026-06-01").json()
     assert rows[0]["perfScore"] == 5.0
+
+
+def test_list_reviews_without_month_returns_history(client, org, db):
+    login(client, "siddhant")
+    put_review(client, str(org["saket"].id), month="2026-05-01")
+    put_review(client, str(org["saket"].id), month="2026-06-01")
+    # the member page calls /api/reviews?userId= with NO month → full history
+    rows = client.get(f"/api/reviews?userId={org['saket'].id}").json()
+    assert len(rows) == 2
+    assert rows[0]["month"] >= rows[1]["month"]  # desc order

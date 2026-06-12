@@ -11,6 +11,7 @@ TEST_URL = os.environ.get(
 )
 os.environ["DATABASE_URL"] = TEST_URL
 os.environ["AUTH_SECRET"] = "test-secret-0123456789-0123456789ab"  # ≥32 bytes (RFC 7518)
+os.environ["SCHEDULER_ENABLED"] = "false"  # never start APScheduler cron jobs in tests
 
 from app.db.base import Base  # noqa: E402
 from app.db import models  # noqa: E402
@@ -109,3 +110,29 @@ def seed_values(db) -> dict[str, "models.CompanyValue"]:
         out[key] = v
     db.flush()
     return out
+
+
+def seed_standups_for_util(db, org) -> list["models.Standup"]:
+    """Importable helper (NOT a fixture): inserts a couple of morning standups
+    for shivam and saket so utilization/rollup unit tests have input.
+    Returns the inserted Standup rows."""
+    from app.services.dates import today_key
+    day = today_key()
+    rows = [
+        models.Standup(
+            user_id=org["shivam"].id, date=day, kind="morning",
+            yesterday="Shipped the billing API and reviewed two PRs.",
+            today="Finishing the invoice export feature for project Apollo.",
+            blockers="Waiting on design sign-off for the export modal.",
+        ),
+        models.Standup(
+            user_id=org["saket"].id, date=day, kind="morning",
+            yesterday="Investigated the search latency on project Helios.",
+            today="Continue the Helios reindex and start the Apollo migration.",
+            blockers="",
+        ),
+    ]
+    for r in rows:
+        db.add(r)
+    db.flush()
+    return rows

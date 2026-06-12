@@ -5,7 +5,7 @@ from pydantic import BaseModel
 from sqlalchemy import select
 from sqlalchemy.orm import Session, joinedload
 from app.core.deps import get_current_user, get_db, require_admin
-from app.core.rbac import can_manage, visible_user_ids
+from app.core.rbac import visible_user_ids
 from app.db.models import FEEDBACK_TYPES, Feedback, FeedbackRequest, User
 from app.services.audit import log_audit
 from app.services.recognition import feedback_out, request_out
