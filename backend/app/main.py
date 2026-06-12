@@ -1,8 +1,17 @@
+from contextlib import asynccontextmanager
 from fastapi import FastAPI
 from fastapi.middleware.cors import CORSMiddleware
 from app.core.config import get_settings
+from app.scheduler import start_scheduler
 
-app = FastAPI(title="Pulse API")
+
+@asynccontextmanager
+async def lifespan(app: FastAPI):
+    start_scheduler()
+    yield
+
+
+app = FastAPI(title="Pulse API", lifespan=lifespan)
 
 app.add_middleware(
     CORSMiddleware,

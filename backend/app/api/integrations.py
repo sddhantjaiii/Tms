@@ -105,3 +105,12 @@ def disconnect(db: Session = Depends(get_db), me: User = Depends(get_current_use
     log_audit(db, actor=me, action="integration.disconnect", entity="integration",
               entity_id="microsoft")
     return {"ok": True}
+
+
+@router.post("/microsoft/sync")
+def sync_now(db: Session = Depends(get_db), me: User = Depends(get_current_user)):
+    from app.core.rbac import is_manager
+    if not is_manager(db, me):
+        raise HTTPException(403, "Manager access required")
+    from app.services.sync import sync_user
+    return sync_user(db, me)
