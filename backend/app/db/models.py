@@ -266,5 +266,69 @@ class TranscriptChunk(Base):
     )
 
 
+class PrivateNote(Base):
+    __tablename__ = "private_notes"
+    id: Mapped[uuid.UUID] = uuid_pk()
+    author_id: Mapped[uuid.UUID] = mapped_column(
+        UUID(as_uuid=True), ForeignKey("users.id", ondelete="CASCADE"), nullable=False)
+    subject_id: Mapped[uuid.UUID] = mapped_column(
+        UUID(as_uuid=True), ForeignKey("users.id", ondelete="CASCADE"), nullable=False)
+    body: Mapped[str] = mapped_column(Text, nullable=False)
+    note_date: Mapped[date] = mapped_column(Date, nullable=False)
+    shared_with_manager: Mapped[bool] = mapped_column(
+        Boolean, nullable=False, default=False, server_default=text("false"))
+    created_via: Mapped[str] = mapped_column(Text, nullable=False, default="ui",
+                                             server_default="ui")  # ui | chat
+    created_at: Mapped[datetime] = mapped_column(DateTime, nullable=False,
+                                                 default=utcnow, server_default=text("now()"))
+    updated_at: Mapped[datetime] = mapped_column(DateTime, nullable=False,
+                                                 default=utcnow, server_default=text("now()"))
+    author: Mapped[User] = relationship(foreign_keys=[author_id])
+    subject: Mapped[User] = relationship(foreign_keys=[subject_id])
+    __table_args__ = (Index("notes_author_subject_idx", "author_id", "subject_id"),)
+
+
+class TalkingPoint(Base):
+    __tablename__ = "talking_points"
+    id: Mapped[uuid.UUID] = uuid_pk()
+    owner_id: Mapped[uuid.UUID] = mapped_column(
+        UUID(as_uuid=True), ForeignKey("users.id", ondelete="CASCADE"), nullable=False)
+    with_user_id: Mapped[uuid.UUID] = mapped_column(
+        UUID(as_uuid=True), ForeignKey("users.id", ondelete="CASCADE"), nullable=False)
+    body: Mapped[str] = mapped_column(Text, nullable=False)
+    source_type: Mapped[str | None] = mapped_column(Text)  # blocker | note | manual
+    source_id: Mapped[str | None] = mapped_column(Text)
+    resolved: Mapped[bool] = mapped_column(Boolean, nullable=False, default=False,
+                                           server_default=text("false"))
+    created_at: Mapped[datetime] = mapped_column(DateTime, nullable=False,
+                                                 default=utcnow, server_default=text("now()"))
+    owner: Mapped[User] = relationship(foreign_keys=[owner_id])
+    with_user: Mapped[User] = relationship(foreign_keys=[with_user_id])
+    __table_args__ = (Index("tp_owner_with_idx", "owner_id", "with_user_id"),)
+
+
+class ChatSession(Base):
+    __tablename__ = "chat_sessions"
+    id: Mapped[uuid.UUID] = uuid_pk()
+    user_id: Mapped[uuid.UUID] = mapped_column(
+        UUID(as_uuid=True), ForeignKey("users.id", ondelete="CASCADE"), nullable=False)
+    title: Mapped[str | None] = mapped_column(Text)
+    created_at: Mapped[datetime] = mapped_column(DateTime, nullable=False,
+                                                 default=utcnow, server_default=text("now()"))
+
+
+class ChatMessage(Base):
+    __tablename__ = "chat_messages"
+    id: Mapped[uuid.UUID] = uuid_pk()
+    session_id: Mapped[uuid.UUID] = mapped_column(
+        UUID(as_uuid=True), ForeignKey("chat_sessions.id", ondelete="CASCADE"), nullable=False)
+    role: Mapped[str] = mapped_column(Text, nullable=False)  # user | assistant
+    content: Mapped[str] = mapped_column(Text, nullable=False)
+    tool_calls: Mapped[list | None] = mapped_column(JSONB)  # [{tool, summary}]
+    created_at: Mapped[datetime] = mapped_column(DateTime, nullable=False,
+                                                 default=utcnow, server_default=text("now()"))
+    __table_args__ = (Index("chatmsg_session_idx", "session_id", "created_at"),)
+
+
 MONTHLY_STATUSES = ["On Track", "Delayed", "At Risk", "Completed", "Not Started"]
 TASK_STATUSES = ["Not Started", "In Progress", "Blocked", "Done"]
