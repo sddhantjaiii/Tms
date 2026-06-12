@@ -1,5 +1,5 @@
 import uuid
-from sqlalchemy import select, text
+from sqlalchemy import select
 from sqlalchemy.orm import Session
 from app.agents.embeddings import chunk_text, embed_batch, embed_text
 from app.db.models import Transcript, TranscriptChunk

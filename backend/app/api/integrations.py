@@ -73,8 +73,11 @@ def callback(code: str = Query(...), state: str = Query(...),
         raise HTTPException(400, "Microsoft 365 connect is not configured.")
     if not ms_oauth_state or not hmac.compare_digest(ms_oauth_state, state):
         raise HTTPException(400, "Invalid OAuth state")
-    tok = exchange_code(_token_endpoint(), s.AUTH_MICROSOFT_ENTRA_ID_ID,
-                        s.AUTH_MICROSOFT_ENTRA_ID_SECRET, code, _redirect_uri())
+    try:
+        tok = exchange_code(_token_endpoint(), s.AUTH_MICROSOFT_ENTRA_ID_ID,
+                            s.AUTH_MICROSOFT_ENTRA_ID_SECRET, code, _redirect_uri())
+    except Exception:
+        raise HTTPException(400, "Microsoft rejected the sign-in. Please try connecting again.")
     from datetime import timedelta
     expires = utcnow() + timedelta(seconds=int(tok.get("expires_in", 3600)))
     stmt = pg_insert(Integration).values(

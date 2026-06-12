@@ -29,7 +29,8 @@ def test_sync_ingests_new_meetings(client, connected, db, monkeypatch):
 
 def test_sync_skips_already_seen(client, connected, db, monkeypatch):
     from app.db.models import Meeting
-    db.add(Meeting(owner_id=connected["siddhant"].id, graph_event_id="m1", subject="Standup"))
+    # dedup key is meetingId:transcriptId (per-transcript, not per-series)
+    db.add(Meeting(owner_id=connected["siddhant"].id, graph_event_id="m1:t1", subject="Standup"))
     db.flush()
     monkeypatch.setattr("app.services.sync.graph.list_recent_transcripts",
                         lambda token, days=3: [{"subject": "Standup",
@@ -41,6 +42,23 @@ def test_sync_skips_already_seen(client, connected, db, monkeypatch):
     login(client, "siddhant")
     res = client.post("/api/integrations/microsoft/sync").json()
     assert res["ingested"] == 0 and called["n"] == 0  # skipped, never fetched
+
+
+def test_sync_ingests_later_occurrence_of_same_series(client, connected, db, monkeypatch):
+    # same meetingId (recurring series), different transcriptId → must ingest
+    from app.db.models import Meeting
+    db.add(Meeting(owner_id=connected["siddhant"].id, graph_event_id="m1:t1", subject="Standup"))
+    db.flush()
+    monkeypatch.setattr("app.services.sync.graph.list_recent_transcripts",
+                        lambda token, days=3: [{"subject": "Standup",
+                            "start": "2026-06-14T09:00:00", "meetingId": "m1", "transcriptId": "t2"}])
+    monkeypatch.setattr("app.services.sync.graph.fetch_transcript_text",
+                        lambda token, m, t: "Saket: standup day two.")
+    monkeypatch.setattr("app.services.sync.ingest_transcript",
+                        lambda db, **kw: {"meetingId": "x", "proposalCount": 1, "chunkCount": 1})
+    login(client, "siddhant")
+    res = client.post("/api/integrations/microsoft/sync").json()
+    assert res["ingested"] == 1
 
 def test_sync_requires_connection(client, org):
     login(client, "siddhant")  # no integration row

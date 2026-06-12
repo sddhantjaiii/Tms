@@ -41,3 +41,9 @@ def test_search_is_subtree_scoped(client, org, db, fake_embed):
 def test_search_empty_query_400(client, org, fake_embed):
     login(client, "siddhant")
     assert client.get("/api/search?q=").status_code == 422  # missing/empty query
+
+
+def test_search_limit_out_of_range_422(client, org, fake_embed):
+    login(client, "siddhant")
+    assert client.get("/api/search?q=x&limit=-1").status_code == 422
+    assert client.get("/api/search?q=x&limit=999").status_code == 422

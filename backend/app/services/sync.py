@@ -46,21 +46,28 @@ def sync_user(db: Session, user: User, days: int = 3) -> dict:
     items = graph.list_recent_transcripts(token, days=days)
     ingested = 0
     for it in items:
+        # dedupe per TRANSCRIPT, not per meeting — a recurring series shares one
+        # onlineMeeting id, so keying on meetingId alone would ingest only the
+        # first occurrence and skip every later standup
+        event_key = f"{it['meetingId']}:{it['transcriptId']}"
         seen = db.execute(select(Meeting.id).where(
-            Meeting.owner_id == user.id, Meeting.graph_event_id == it["meetingId"])
+            Meeting.owner_id == user.id, Meeting.graph_event_id == event_key)
         ).first()
         if seen:
             continue
         raw = graph.fetch_transcript_text(token, it["meetingId"], it["transcriptId"])
         if not raw.strip():
             continue
-        # normalize to naive UTC (Graph sends Z, but offset suffixes must convert too)
-        starts = datetime.fromisoformat(
-            it["start"].replace("Z", "+00:00")).astimezone(timezone.utc).replace(tzinfo=None)
+        # Graph calendarView returns a NAIVE UTC string — treat missing tzinfo as
+        # UTC before normalizing (don't let the host's local offset shift it)
+        dt = datetime.fromisoformat(it["start"].replace("Z", "+00:00"))
+        if dt.tzinfo is None:
+            dt = dt.replace(tzinfo=timezone.utc)
+        starts = dt.astimezone(timezone.utc).replace(tzinfo=None)
         try:
             ingest_transcript(db, owner=user, raw_text=raw, subject=it["subject"],
                               meeting_date=starts.date(), source="graph",
-                              graph_event_id=it["meetingId"], starts_at=starts)
+                              graph_event_id=event_key, starts_at=starts)
             db.commit()
             ingested += 1
         except IntegrityError:

@@ -1,6 +1,7 @@
+import re
 import uuid
-from datetime import date as date_t, datetime
-from fastapi import APIRouter, Depends, File, Form, HTTPException, UploadFile
+from datetime import date as date_t, datetime, time
+from fastapi import APIRouter, Depends, File, Form, HTTPException, Query, UploadFile
 from sqlalchemy import desc, func, select
 from sqlalchemy.orm import Session, joinedload
 from app.core.deps import get_current_user, get_db
@@ -10,17 +11,22 @@ from app.services.audit import log_audit
 from app.services.dates import today_key
 from app.services.ingest import ingest_transcript
 from app.services.vtt import vtt_to_text
-import re
 
 router = APIRouter(prefix="/api", tags=["meetings"])
 
 
 @router.get("/meetings")
-def list_meetings(date_from: date_t | None = None, date_to: date_t | None = None,
+def list_meetings(date_from: date_t | None = Query(default=None, alias="from"),
+                  date_to: date_t | None = Query(default=None, alias="to"),
                   db: Session = Depends(get_db), me: User = Depends(get_current_user)):
     ids = visible_user_ids(db, me)
     q = (select(Meeting).options(joinedload(Meeting.owner))
-         .where(Meeting.owner_id.in_(ids)).order_by(desc(Meeting.created_at)).limit(100))
+         .where(Meeting.owner_id.in_(ids)))
+    if date_from:
+        q = q.where(Meeting.starts_at >= datetime.combine(date_from, time.min))
+    if date_to:
+        q = q.where(Meeting.starts_at <= datetime.combine(date_to, time.max))
+    q = q.order_by(desc(Meeting.created_at)).limit(100)
     rows = db.execute(q).scalars().all()
     return [{
         "id": str(m.id), "subject": m.subject, "ownerName": m.owner.name,
@@ -47,7 +53,10 @@ async def import_meeting(
         raise HTTPException(400, "Paste a transcript or attach a .vtt/.txt file.")
     if re.search(r"^WEBVTT", raw, re.I | re.M) or "-->" in raw:
         raw = vtt_to_text(raw)
-    mdate = date_t.fromisoformat(meetingDate) if meetingDate else today_key()
+    try:
+        mdate = date_t.fromisoformat(meetingDate) if meetingDate else today_key()
+    except ValueError:
+        raise HTTPException(400, "meetingDate must be YYYY-MM-DD")
     att = [a.strip() for a in attendees.split(",") if a.strip()] or None
     try:
         result = ingest_transcript(db, owner=me, raw_text=raw, subject=subject,

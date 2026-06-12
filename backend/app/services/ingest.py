@@ -1,4 +1,3 @@
-import uuid
 from datetime import date as date_t, datetime
 from sqlalchemy import select
 from sqlalchemy.orm import Session
