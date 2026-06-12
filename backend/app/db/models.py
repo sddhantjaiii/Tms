@@ -44,7 +44,7 @@ class User(Base):
 class Project(Base):
     __tablename__ = "projects"
     id: Mapped[uuid.UUID] = uuid_pk()
-    name: Mapped[str] = mapped_column(Text, nullable=False, unique=True)
+    name: Mapped[str] = mapped_column(Text, nullable=False)
     description: Mapped[str | None] = mapped_column(Text)
     status: Mapped[str] = mapped_column(Text, nullable=False, default="Active",
                                         server_default="Active")
@@ -52,6 +52,8 @@ class Project(Base):
     created_at: Mapped[datetime] = mapped_column(DateTime, nullable=False,
                                                  default=datetime.utcnow,
                                                  server_default=text("now()"))
+    # name matches the constraint Drizzle created in production
+    __table_args__ = (UniqueConstraint("name", name="projects_name_unique"),)
 
 
 class MonthlyReview(Base):
