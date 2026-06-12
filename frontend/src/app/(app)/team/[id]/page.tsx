@@ -7,7 +7,8 @@ import { Avatar, Card, PageHeader, ScorePill, StatusBadge, EmptyState } from "@/
 import { MONTHLY_STATUSES } from "@/lib/types";
 import { TaskList, AddTaskForm } from "@/components/task-table";
 import { MonthNav } from "@/components/month-nav";
-import type { ApiUser, ApiTask, ApiReview, ApiStandup } from "@/lib/types";
+import type { ApiUser, ApiTask, ApiReview, ApiStandup, ApiNote } from "@/lib/types";
+import { NotesPanel } from "@/components/notes-panel";
 
 export default async function MemberPage({
   params,
@@ -33,10 +34,11 @@ export default async function MemberPage({
   const thirtyDaysAgo = shiftDate(todayKey(), -30);
   const today = todayKey();
 
-  const [tasks, allReviews, standupEntries] = await Promise.all([
+  const [tasks, allReviews, standupEntries, notes] = await Promise.all([
     api<ApiTask[]>(`/api/tasks?month=${month}&userId=${id}`),
     api<ApiReview[]>(`/api/reviews?userId=${id}`),
     api<ApiStandup[]>(`/api/standups?from=${thirtyDaysAgo}&to=${today}`),
+    api<ApiNote[]>(`/api/notes?subjectId=${id}`),
   ]);
 
   const review = allReviews.find((r) => r.month === month) ?? null;
@@ -143,6 +145,12 @@ export default async function MemberPage({
           )}
         </Card>
       </div>
+
+      {manages && me.user.id !== id ? (
+        <Card className="card-pad mt-4">
+          <NotesPanel subjectId={id} subjectName={member.name} notes={notes} />
+        </Card>
+      ) : null}
 
       <Card className="card-pad mt-4">
         <h3 className="section-title mb-3">Tasks · {monthLabel(month)}</h3>

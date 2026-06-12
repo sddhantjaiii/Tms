@@ -88,3 +88,20 @@ export async function importMeeting(formData: FormData) {
     for (const p of ["/calendar", "/assistant"]) revalidatePath(p);
   }
 }
+
+export async function createNote(formData: FormData) {
+  await api("/api/notes", {
+    method: "POST",
+    body: JSON.stringify({
+      subjectId: String(formData.get("subjectId")),
+      body: String(formData.get("body") ?? ""),
+      sharedWithManager: formData.get("sharedWithManager") === "on",
+    }),
+  });
+  revalidatePath(`/team/${formData.get("subjectId")}`);
+}
+
+export async function deleteNote(formData: FormData) {
+  await api(`/api/notes/${formData.get("noteId")}`, { method: "DELETE" });
+  revalidatePath(`/team/${formData.get("subjectId")}`);
+}
