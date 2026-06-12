@@ -5,7 +5,7 @@ from datetime import date
 from sqlalchemy import select
 from sqlalchemy.orm import Session
 from strands import tool, ToolContext
-from app.core.rbac import can_manage, visible_user_ids
+from app.core.rbac import can_manage, is_manager, visible_user_ids
 from app.db.models import (MonthlyReview, PrivateNote, Standup, TalkingPoint, Task,
                            Transcript, User)
 from app.services.chunks import search_chunks
@@ -50,6 +50,11 @@ def _resolve_any_user(db: Session, name: str) -> User | None:
 def _record_private_note(subject_name: str, body: str, share_with_manager: bool,
                          tool_context: ToolContext) -> str:
     db, me = _ctx_parts(tool_context)
+    # A non-manager can't note anyone — answer generically so they can't probe
+    # org membership through the difference between "not found" and "can't manage".
+    if not is_manager(db, me):
+        return "You can only record private notes about people you manage, and you "\
+               "don't manage anyone yet."
     # resolve by name in the full org (can_manage enforces RBAC next)
     subject = _resolve_any_user(db, subject_name)
     if not subject:
