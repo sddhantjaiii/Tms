@@ -27,6 +27,8 @@ Sign-in is email + password, admin-managed. Connecting a Microsoft 365 account (
 
 **Copilot & private notes (Phase 3).** A chat **Copilot** — a Strands agent whose RBAC-scoped tools record private notes, summarize team status (reviews/tasks/blockers), search the transcript corpus with citations, and add 1:1 talking points. Every tool re-enforces the org chart, so it can't reach outside the caller's subtree; each turn shows which tools fired as chips. **Private notes** are an author-only journal on the people you manage, with a per-note "share with my direct manager" toggle — the subject can never see a note about themselves, note bodies never enter the audit log or any AI prompt, and the notes resurface beside the monthly review you're writing.
 
+**Recognition & feedback (Phase 4).** Company-values **badges** (admin-editable catalog) you award with a note: standard awards to your reports auto-issue, peer/leadership-tier/repeat awards route to the recipient's manager to approve. A **leaderboard** and a motion-rich **recognition wall** over issued public awards; badge strips on member profiles. **Multi-source feedback** — top-down, peer/360, upward, kudos — rated across the values, with an anonymous option (masked to everyone via one serializer; only an admin can unmask). Two AI exception features: Pulse **detects badge-worthy moments** in standups/transcripts and proposes awards with the evidence quote (approved like any AI proposal → `source=ai`), and the copilot has an **`award_badge`** tool ("recognize Hari for the 2am pipeline save").
+
 **Admin & audit.** Manage people, emails, manager chain (cycle-proof), projects, admin/active flags. Full activity log.
 
 ---
@@ -68,7 +70,7 @@ _Fresh DB_ (tests, Docker, staging):
 .venv/bin/alembic upgrade head          # creates all tables + pgvector
 ```
 
-Migration heads: `66672f358c15` (Phase 1 pgvector) → `8b50dc3489c6` (Phase 2: integrations, meetings, transcript_chunks) → `016af15533ca` (Phase 3: private_notes, talking_points, chat_sessions, chat_messages).
+Migration heads: `66672f358c15` (Phase 1 pgvector) → `8b50dc3489c6` (Phase 2: integrations, meetings, transcript_chunks) → `016af15533ca` (Phase 3: private_notes, talking_points, chat_sessions, chat_messages) → `70ab93b9affc` (Phase 4: company_values, badge_awards, feedback, feedback_requests).
 
 **Seed data:**
 ```bash
@@ -138,7 +140,7 @@ docker compose -f docker-compose.yml -f docker-compose.test.yml --profile test e
 
 ## Tests
 
-**Backend (155 tests, includes the Saket privacy suite — the release gate):**
+**Backend (209 tests, includes the Saket privacy suite — the release gate):**
 ```bash
 cd backend
 .venv/bin/pytest -q -m "not bedrock"
@@ -177,5 +179,5 @@ Three list endpoints remain org-wide rather than subtree-scoped. They expose met
 - **Phase 1 ✓** — FastAPI backend, cookie auth, subtree RBAC, tracker/tasks/standups, AI standup proposals, xlsx export.
 - **Phase 2 ✓** — meeting layer: Calendar + Integrations tabs, classification, type-routed extraction, new-project proposals, pgvector embeddings + semantic search, Microsoft OAuth + background sync.
 - **Phase 3 ✓** — manager copilot chat (RBAC-scoped tools over the search corpus), private manager notes with share-with-manager toggle, 1:1 talking points.
-- **Phase 4** — hierarchical standup rollups + role-aware AI briefs (shared notes feed the author's up-chain brief via `visible_notes_about`).
-- **Phase 5** — derived utilization from standups/tasks.
+- **Phase 4 ✓** — recognition & feedback: company-values badges + up-chain approval + leaderboard + recognition wall, multi-source feedback (anonymous w/ admin-unmask), AI-detected recognition, copilot award tool.
+- **Phase 5** — hierarchical standup rollups + role-aware AI briefs (shared notes feed the author's up-chain brief via `visible_notes_about`); derived utilization from standups/tasks.
