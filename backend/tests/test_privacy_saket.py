@@ -207,3 +207,58 @@ def test_saket_cannot_disconnect_managers_integration(client, seeded, db):
     still = db.execute(select(Integration).where(
         Integration.user_id == seeded["siddhant"].id)).scalar_one_or_none()
     assert still is not None  # siddhant's integration untouched
+
+
+# ---------------------------------------------------------------------------
+# Phase 3 — Copilot + Private Notes extensions
+# ---------------------------------------------------------------------------
+
+def test_saket_never_sees_notes_about_himself(client, seeded, db):
+    from app.db.models import PrivateNote
+    from datetime import date
+    db.add(PrivateNote(author_id=seeded["siddhant"].id, subject_id=seeded["saket"].id,
+                       body="confidential concern about saket", note_date=date(2026, 6, 13)))
+    db.flush()
+    login(client, "saket")
+    assert client.get(f"/api/notes?subjectId={seeded['saket'].id}").json() == []
+
+def test_saket_cannot_write_notes(client, seeded):
+    login(client, "saket")  # manages no one
+    res = client.post("/api/notes", json={"subjectId": str(seeded["shivam"].id), "body": "x"})
+    assert res.status_code == 403
+
+def test_saket_cannot_edit_or_delete_managers_note(client, seeded, db):
+    from app.db.models import PrivateNote
+    from datetime import date
+    n = PrivateNote(author_id=seeded["siddhant"].id, subject_id=seeded["saket"].id,
+                    body="x", note_date=date(2026, 6, 13))
+    db.add(n); db.flush()
+    login(client, "saket")
+    assert client.patch(f"/api/notes/{n.id}", json={"body": "tampered"}).status_code == 403
+    assert client.delete(f"/api/notes/{n.id}").status_code == 403
+
+def test_note_body_never_in_audit_log(client, seeded, db):
+    from app.db.models import AuditLog
+    from sqlalchemy import select
+    login(client, "siddhant")
+    client.post("/api/notes", json={"subjectId": str(seeded["shivam"].id),
+                                     "body": "TOPSECRET-NOTE-BODY-XYZ"})
+    rows = db.execute(select(AuditLog)).scalars().all()
+    assert all("TOPSECRET-NOTE-BODY-XYZ" not in str(r.detail or "") for r in rows)
+
+def test_saket_cannot_read_managers_chat_session(client, seeded, db):
+    from app.db.models import ChatSession
+    s = ChatSession(user_id=seeded["siddhant"].id, title="private")
+    db.add(s); db.flush()
+    login(client, "saket")
+    assert client.get(f"/api/chat/sessions/{s.id}").status_code == 404
+
+def test_saket_copilot_tools_are_self_scoped(client, seeded, db):
+    # saket's copilot tool can't note or snapshot anyone but himself
+    from app.agents import copilot_tools as ct
+    import types
+    ctx = types.SimpleNamespace(invocation_state={"db": db, "user": seeded["saket"]})
+    note_result = ct._record_private_note("Shivam", "x", False, ctx)
+    assert "manage" in note_result.lower() or "can only" in note_result.lower()
+    snap = ct._team_snapshot(ctx)
+    assert "Shivam" not in snap and "Siddhant" not in snap
