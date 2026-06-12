@@ -45,3 +45,6 @@ app.include_router(admin.router)
 
 from app.api import assistant
 app.include_router(assistant.router)
+
+from app.api import search
+app.include_router(search.router)
