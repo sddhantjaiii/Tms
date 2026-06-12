@@ -62,6 +62,41 @@ export function TaskList({
                   />
                   <span className="text-xs text-neutral-400">%</span>
                 </div>
+                <div className="flex items-center gap-1" title="Estimated hours">
+                  <input
+                    name="estimateHours"
+                    type="number"
+                    min={0}
+                    step={0.5}
+                    defaultValue={t.estimateHours ?? ""}
+                    disabled={!canEdit}
+                    placeholder="est"
+                    className="input w-14 py-1.5 text-right tabular-nums"
+                  />
+                  <span className="text-[11px] text-neutral-400">/</span>
+                  <input
+                    name="actualHours"
+                    type="number"
+                    min={0}
+                    step={0.5}
+                    defaultValue={t.actualHours ?? ""}
+                    disabled={!canEdit}
+                    placeholder="act"
+                    title="Actual hours"
+                    className="input w-14 py-1.5 text-right tabular-nums"
+                  />
+                  <span className="text-xs text-neutral-400">h</span>
+                </div>
+                {t.hoursVariance != null ? (
+                  <span
+                    className={`rounded px-1.5 py-0.5 text-[10px] font-medium tabular-nums ${
+                      t.hoursVariance > 0 ? "bg-rose-50 text-rose-600" : "bg-emerald-50 text-emerald-600"
+                    }`}
+                    title="Actual minus estimate"
+                  >
+                    {t.hoursVariance > 0 ? `+${t.hoursVariance}h over` : `${t.hoursVariance}h`}
+                  </span>
+                ) : null}
                 {canEdit ? (
                   <button className="btn-ghost px-2.5 py-1.5" title="Save">
                     <Save className="h-3.5 w-3.5" />

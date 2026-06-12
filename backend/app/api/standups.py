@@ -20,6 +20,7 @@ class StandupIn(BaseModel):
     yesterday: str | None = None
     today: str | None = None
     blockers: str | None = None
+    mood: int | None = None
 
 
 @router.get("/standups")
@@ -50,14 +51,16 @@ def upsert_standup(body: StandupIn, db: Session = Depends(get_db),
     kind = "evening" if body.kind == "evening" else "morning"
 
     def clean(v): return v.strip() if v and v.strip() else None
+    mood = max(1, min(5, body.mood)) if body.mood is not None else None
     stmt = pg_insert(Standup).values(
         user_id=target, date=body.date, kind=kind,
         yesterday=clean(body.yesterday), today=clean(body.today),
-        blockers=clean(body.blockers), source="manual",
+        blockers=clean(body.blockers), mood=mood, source="manual",
     ).on_conflict_do_update(
         index_elements=["user_id", "date", "kind"],
         set_={"yesterday": clean(body.yesterday), "today": clean(body.today),
-              "blockers": clean(body.blockers), "updated_at": utcnow()},
+              "blockers": clean(body.blockers), "mood": mood,
+              "updated_at": utcnow()},
     )
     db.execute(stmt)
     db.commit()

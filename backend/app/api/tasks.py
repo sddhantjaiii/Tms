@@ -20,6 +20,8 @@ class TaskCreate(BaseModel):
     projectId: uuid.UUID | None = None
     startDate: date | None = None
     endDate: date | None = None
+    estimateHours: float | None = None
+    actualHours: float | None = None
 
 
 class TaskUpdate(BaseModel):
@@ -30,9 +32,14 @@ class TaskUpdate(BaseModel):
     blockers: str | None = None
     startDate: date | None = None
     endDate: date | None = None
+    estimateHours: float | None = None
+    actualHours: float | None = None
 
 
 def task_out(t: Task) -> dict:
+    estimate = float(t.estimate_hours) if t.estimate_hours is not None else None
+    actual = float(t.actual_hours) if t.actual_hours is not None else None
+    variance = (actual - estimate) if (estimate is not None and actual is not None) else None
     return {
         "id": str(t.id), "userId": str(t.user_id), "userName": t.user.name,
         "projectId": str(t.project_id) if t.project_id else None,
@@ -41,6 +48,7 @@ def task_out(t: Task) -> dict:
         "endDate": t.end_date.isoformat() if t.end_date else None,
         "percentComplete": t.percent_complete, "weeklyUpdate": t.weekly_update,
         "blockers": t.blockers, "managerComments": t.manager_comments,
+        "estimateHours": estimate, "actualHours": actual, "hoursVariance": variance,
     }
 
 
@@ -81,7 +89,8 @@ def create_task(body: TaskCreate, db: Session = Depends(get_db),
         raise HTTPException(400, "Title required")
     t = Task(user_id=target, title=body.title.strip(), month=body.month or month_key(),
              status="Not Started", project_id=body.projectId,
-             start_date=body.startDate, end_date=body.endDate)
+             start_date=body.startDate, end_date=body.endDate,
+             estimate_hours=body.estimateHours, actual_hours=body.actualHours)
     db.add(t); db.commit(); db.refresh(t)
     log_audit(db, actor=me, action="task.create", entity="task", entity_id=str(t.id),
               detail={"title": t.title})
@@ -107,7 +116,8 @@ def update_task(task_id: uuid.UUID, body: TaskUpdate, db: Session = Depends(get_
     elif "percentComplete" in data and data["percentComplete"] is not None:
         task.percent_complete = max(0, min(100, data["percentComplete"]))
     for src, dst in [("weeklyUpdate", "weekly_update"), ("blockers", "blockers"),
-                     ("startDate", "start_date"), ("endDate", "end_date")]:
+                     ("startDate", "start_date"), ("endDate", "end_date"),
+                     ("estimateHours", "estimate_hours"), ("actualHours", "actual_hours")]:
         if src in data:
             setattr(task, dst, data[src])
     task.updated_at = utcnow()

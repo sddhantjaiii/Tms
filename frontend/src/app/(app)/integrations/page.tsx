@@ -1,6 +1,8 @@
+import { KeyRound } from "lucide-react";
 import { getMe, api } from "@/lib/api";
 import { Card, PageHeader } from "@/components/ui";
 import { IntegrationPanel } from "@/components/integration-panel";
+import { AgentKeysPanel } from "@/components/agent-keys-panel";
 import type { ApiIntegration } from "@/lib/types";
 
 export const metadata = { title: "Integrations" };
@@ -34,6 +36,19 @@ export default async function IntegrationsPage() {
             SharePoint and email connectors are coming next.
           </p>
           <IntegrationPanel microsoft={microsoft} />
+        </Card>
+
+        <Card className="card-pad">
+          <div className="mb-2 flex items-center gap-2">
+            <span className="flex h-9 w-9 items-center justify-center rounded-lg bg-neutral-100">
+              <KeyRound className="h-5 w-5 text-neutral-500" />
+            </span>
+            <div>
+              <div className="text-sm font-medium">Agent keys</div>
+              <div className="text-[11px] text-neutral-400">Let an external agent file standups as you</div>
+            </div>
+          </div>
+          <AgentKeysPanel />
         </Card>
       </div>
     </>
