@@ -26,7 +26,10 @@ def list_recent_transcripts(token: str, days: int = 3) -> list[dict]:
             if not e.get("isOnlineMeeting") or not join:
                 continue
             try:
-                filter_val = f"JoinWebUrl eq '{join}'"
+                # keep $filter literal (Graph requires it) but percent-encode the
+                # value — real Teams joinUrls carry ?context={...} whose braces/quotes
+                # would otherwise corrupt the query string
+                filter_val = quote(f"JoinWebUrl eq '{join}'", safe="")
                 mr = c.get(f"/me/onlineMeetings?$filter={filter_val}")
                 mr.raise_for_status()
                 meeting = (mr.json().get("value") or [None])[0]

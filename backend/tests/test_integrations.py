@@ -31,3 +31,27 @@ def test_disconnect(client, org, db):
     login(client, "siddhant")
     assert client.delete("/api/integrations/microsoft").status_code == 200
     assert client.get("/api/integrations").json() == []
+
+
+def test_callback_requires_auth(client, org):
+    # no session → callback must not write tokens
+    client.cookies.clear()
+    res = client.get("/api/integrations/microsoft/callback?code=x&state=y",
+                     follow_redirects=False)
+    assert res.status_code == 401
+
+
+def test_callback_rejects_forged_state(client, org, monkeypatch):
+    # authenticated + Microsoft fully "enabled", but no/mismatched nonce cookie →
+    # the per-request state check must reject before any token exchange
+    from app.api.integrations import get_settings
+    s = get_settings()
+    monkeypatch.setattr(s, "AUTH_MICROSOFT_ENTRA_ID_ID", "id", raising=False)
+    monkeypatch.setattr(s, "AUTH_MICROSOFT_ENTRA_ID_SECRET", "secret", raising=False)
+    monkeypatch.setattr(s, "AUTH_MICROSOFT_ENTRA_ID_ISSUER",
+                        "https://login.microsoftonline.com/t/v2.0", raising=False)
+    login(client, "siddhant")
+    res = client.get("/api/integrations/microsoft/callback?code=x&state=forged",
+                     follow_redirects=False)
+    assert res.status_code == 400
+    assert "state" in res.json()["detail"].lower()

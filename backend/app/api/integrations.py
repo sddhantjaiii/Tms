@@ -1,6 +1,6 @@
-import hashlib
 import hmac
-from fastapi import APIRouter, Depends, HTTPException, Query
+import secrets
+from fastapi import APIRouter, Cookie, Depends, HTTPException, Query
 from fastapi.responses import RedirectResponse
 from sqlalchemy import select
 from sqlalchemy.dialects.postgresql import insert as pg_insert
@@ -17,6 +17,10 @@ router = APIRouter(prefix="/api/integrations", tags=["integrations"])
 SCOPES = ("openid profile email offline_access User.Read Calendars.Read "
           "OnlineMeetings.Read OnlineMeetingTranscript.Read.All")
 
+# httpOnly cookie holding the per-request OAuth nonce — binds the callback to the
+# same authenticated browser that started /connect (prevents account-linking CSRF)
+STATE_COOKIE = "ms_oauth_state"
+
 
 def _token_endpoint() -> str:
     issuer = get_settings().AUTH_MICROSOFT_ENTRA_ID_ISSUER
@@ -30,20 +34,6 @@ def _authorize_endpoint() -> str:
 
 def _redirect_uri() -> str:
     return get_settings().PUBLIC_BASE_URL.rstrip("/") + "/api/integrations/microsoft/callback"
-
-
-def _state_for(user_id: str) -> str:
-    sig = hmac.new(get_settings().AUTH_SECRET.encode(), user_id.encode(),
-                   hashlib.sha256).hexdigest()[:16]
-    return f"{user_id}.{sig}"
-
-
-def _verify_state(state: str) -> str | None:
-    try:
-        uid, sig = state.rsplit(".", 1)
-    except ValueError:
-        return None
-    return uid if hmac.compare_digest(_state_for(uid).split(".")[1], sig) else None
 
 
 @router.get("")
@@ -61,28 +51,34 @@ def connect(db: Session = Depends(get_db), me: User = Depends(get_current_user))
         raise HTTPException(400, "Microsoft 365 connect is not configured. Ask your admin "
                                  "to set the AUTH_MICROSOFT_ENTRA_ID_* environment variables.")
     from urllib.parse import urlencode
+    nonce = secrets.token_urlsafe(32)
     params = urlencode({"client_id": s.AUTH_MICROSOFT_ENTRA_ID_ID, "response_type": "code",
                         "redirect_uri": _redirect_uri(), "response_mode": "query",
-                        "scope": SCOPES, "state": _state_for(str(me.id))})
-    return RedirectResponse(f"{_authorize_endpoint()}?{params}")
+                        "scope": SCOPES, "state": nonce})
+    resp = RedirectResponse(f"{_authorize_endpoint()}?{params}")
+    resp.set_cookie(STATE_COOKIE, nonce, httponly=True, samesite="lax",
+                    secure=s.COOKIE_SECURE, max_age=600, path="/")
+    return resp
 
 
 @router.get("/microsoft/callback")
 def callback(code: str = Query(...), state: str = Query(...),
-             db: Session = Depends(get_db)):
+             db: Session = Depends(get_db), me: User = Depends(get_current_user),
+             ms_oauth_state: str | None = Cookie(default=None, alias=STATE_COOKIE)):
+    # require the same authenticated session that started the flow AND a matching
+    # per-request nonce — tokens are always written to the logged-in user (me.id),
+    # so a forged/replayed callback can't link a Microsoft account to someone else
     s = get_settings()
-    uid = _verify_state(state)
-    if not uid:
+    if not s.microsoft_enabled:
+        raise HTTPException(400, "Microsoft 365 connect is not configured.")
+    if not ms_oauth_state or not hmac.compare_digest(ms_oauth_state, state):
         raise HTTPException(400, "Invalid OAuth state")
-    user = db.get(User, uid)
-    if not user:
-        raise HTTPException(400, "Unknown user")
     tok = exchange_code(_token_endpoint(), s.AUTH_MICROSOFT_ENTRA_ID_ID,
                         s.AUTH_MICROSOFT_ENTRA_ID_SECRET, code, _redirect_uri())
     from datetime import timedelta
     expires = utcnow() + timedelta(seconds=int(tok.get("expires_in", 3600)))
     stmt = pg_insert(Integration).values(
-        user_id=user.id, provider="microsoft",
+        user_id=me.id, provider="microsoft",
         access_token_enc=encrypt(tok["access_token"]),
         refresh_token_enc=encrypt(tok.get("refresh_token")),
         scopes=SCOPES, status="connected", expires_at=expires, updated_at=utcnow(),
@@ -92,9 +88,11 @@ def callback(code: str = Query(...), state: str = Query(...),
               "refresh_token_enc": encrypt(tok.get("refresh_token")),
               "status": "connected", "expires_at": expires, "updated_at": utcnow()})
     db.execute(stmt); db.commit()
-    log_audit(db, actor=user, action="integration.connect", entity="integration",
+    log_audit(db, actor=me, action="integration.connect", entity="integration",
               entity_id="microsoft")
-    return RedirectResponse(s.PUBLIC_BASE_URL.rstrip("/") + "/integrations?connected=1")
+    resp = RedirectResponse(s.PUBLIC_BASE_URL.rstrip("/") + "/integrations?connected=1")
+    resp.delete_cookie(STATE_COOKIE, path="/")  # single-use nonce
+    return resp
 
 
 @router.delete("/microsoft")
