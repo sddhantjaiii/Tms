@@ -157,6 +157,16 @@ export type ApiDashboard = {
   }>;
 };
 
+export type ApiMeeting = {
+  id: string; subject: string | null; ownerName: string; startsAt: string | null;
+  classification: string | null; hasTranscript: boolean; transcriptId: string | null;
+  source: string; status: string;
+};
+export type ApiSearchHit = {
+  transcriptId: string; chunkIdx: number; text: string;
+  subject: string | null; meetingDate: string;
+};
+
 // Status constants (mirrored from the backend models)
 export const MONTHLY_STATUSES = ["On Track", "Delayed", "At Risk", "Completed", "Not Started"] as const;
 export const TASK_STATUSES = ["Not Started", "In Progress", "Blocked", "Done"] as const;

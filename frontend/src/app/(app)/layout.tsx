@@ -10,6 +10,7 @@ import {
   ScrollText,
   Settings,
   LogOut,
+  CalendarDays,
 } from "lucide-react";
 import { getMe } from "@/lib/api";
 import { Avatar } from "@/components/ui";
@@ -32,6 +33,7 @@ export default async function AppLayout({ children }: { children: React.ReactNod
             icon: <Sparkles className="h-4 w-4" />,
             badge: pendingProposals || undefined,
           },
+          { href: "/calendar", label: "Calendar", icon: <CalendarDays className="h-4 w-4" /> },
           { href: "/audit", label: "Activity Log", icon: <ScrollText className="h-4 w-4" /> },
         ]
       : []),
