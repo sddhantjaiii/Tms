@@ -80,43 +80,49 @@ def update_user(user_id: uuid.UUID, body: UserPatch, db: Session = Depends(get_d
     u = db.get(User, user_id)
     if not u:
         raise HTTPException(404, "Not found")
-    # Establish a SAVEPOINT before mutations so that an IntegrityError on
-    # flush (e.g. duplicate email) only rolls back this savepoint and leaves
-    # the outer test-fixture transaction intact.
-    sp = db.begin_nested()
     data = body.model_dump(exclude_unset=True)
-    if "name" in data:
-        if not (data["name"] or "").strip():
-            raise HTTPException(400, "Name can't be empty")
-        u.name = data["name"].strip()
-    if "email" in data:
-        if not (data["email"] or "").strip():
-            raise HTTPException(400, "Email can't be empty")
-        u.email = data["email"].lower().strip()
-    if "roleTitle" in data:
-        u.role_title = data["roleTitle"] or "Team Member"
-    if "managerId" in data:
-        if data["managerId"] and would_create_cycle(db, user_id, data["managerId"]):
-            raise HTTPException(400, "That manager assignment would create a reporting cycle")
-        u.manager_id = data["managerId"]
-    if "projectId" in data:
-        u.project_id = data["projectId"]
+
+    # Validate EVERYTHING before touching the ORM object, so a 400 can never
+    # leave a partially-mutated identity-map entry (or a dangling savepoint).
+    if "name" in data and not (data["name"] or "").strip():
+        raise HTTPException(400, "Name can't be empty")
+    if "email" in data and not (data["email"] or "").strip():
+        raise HTTPException(400, "Email can't be empty")
+    if "managerId" in data and data["managerId"] \
+            and would_create_cycle(db, user_id, data["managerId"]):
+        raise HTTPException(400, "That manager assignment would create a reporting cycle")
     if "allocationPct" in data:
         pct = data["allocationPct"]
         if pct is None or pct < 0 or pct > 100:
             raise HTTPException(400, "Allocation must be between 0 and 100")
-        u.allocation_pct = pct
     if user_id == me.id and (data.get("isAdmin") is False or data.get("active") is False):
         raise HTTPException(400,
             "You can't remove your own admin access or deactivate yourself")
+    if data.get("newPassword") and len(data["newPassword"]) < 8:
+        raise HTTPException(400, "Password must be at least 8 characters")
+
+    # All inputs valid — apply mutations inside a SAVEPOINT so an
+    # IntegrityError on flush (duplicate email) only rolls back this
+    # savepoint and leaves the outer test-fixture transaction intact.
+    sp = db.begin_nested()
+    if "name" in data:
+        u.name = data["name"].strip()
+    if "email" in data:
+        u.email = data["email"].lower().strip()
+    if "roleTitle" in data:
+        u.role_title = data["roleTitle"] or "Team Member"
+    if "managerId" in data:
+        u.manager_id = data["managerId"]
+    if "projectId" in data:
+        u.project_id = data["projectId"]
+    if "allocationPct" in data:
+        u.allocation_pct = data["allocationPct"]
     if "isAdmin" in data:
         u.is_admin = bool(data["isAdmin"])
     if "active" in data:
         u.active = bool(data["active"])
     password_changed = False
     if data.get("newPassword"):
-        if len(data["newPassword"]) < 8:
-            raise HTTPException(400, "Password must be at least 8 characters")
         u.password_hash = hash_password(data["newPassword"])
         password_changed = True
     try:
