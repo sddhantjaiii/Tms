@@ -1,5 +1,5 @@
 import uuid
-from datetime import datetime, date
+from datetime import datetime, date, timezone
 from sqlalchemy import (
     Boolean, Date, DateTime, ForeignKey, Index, Integer, Numeric, Text,
     UniqueConstraint, text,
@@ -7,6 +7,12 @@ from sqlalchemy import (
 from sqlalchemy.dialects.postgresql import JSONB, UUID
 from sqlalchemy.orm import Mapped, mapped_column, relationship
 from app.db.base import Base
+
+
+def utcnow() -> datetime:
+    """Naive UTC timestamp — columns are TIMESTAMP WITHOUT TIME ZONE (psycopg3
+    rejects tz-aware values there) and datetime.utcnow() is deprecated on 3.12."""
+    return datetime.now(timezone.utc).replace(tzinfo=None)
 
 
 def uuid_pk():
@@ -34,7 +40,7 @@ class User(Base):
     project_id: Mapped[uuid.UUID | None] = mapped_column(
         UUID(as_uuid=True), ForeignKey("projects.id", ondelete="SET NULL"))
     created_at: Mapped[datetime] = mapped_column(DateTime, nullable=False,
-                                                 default=datetime.utcnow,
+                                                 default=utcnow,
                                                  server_default=text("now()"))
     manager: Mapped["User | None"] = relationship(remote_side="User.id", foreign_keys=[manager_id])
     project: Mapped["Project | None"] = relationship()
@@ -50,7 +56,7 @@ class Project(Base):
                                         server_default="Active")
     owner_id: Mapped[uuid.UUID | None] = mapped_column(UUID(as_uuid=True))
     created_at: Mapped[datetime] = mapped_column(DateTime, nullable=False,
-                                                 default=datetime.utcnow,
+                                                 default=utcnow,
                                                  server_default=text("now()"))
     # name matches the constraint Drizzle created in production
     __table_args__ = (UniqueConstraint("name", name="projects_name_unique"),)
@@ -75,7 +81,7 @@ class MonthlyReview(Base):
     perf_score: Mapped[float | None] = mapped_column(Numeric(3, 1))
     remarks: Mapped[str | None] = mapped_column(Text)
     updated_at: Mapped[datetime] = mapped_column(DateTime, nullable=False,
-                                                 default=datetime.utcnow,
+                                                 default=utcnow,
                                                  server_default=text("now()"))
     user: Mapped[User] = relationship()
     __table_args__ = (UniqueConstraint("user_id", "month", name="monthly_user_month_idx"),)
@@ -100,10 +106,10 @@ class Task(Base):
     blockers: Mapped[str | None] = mapped_column(Text)
     manager_comments: Mapped[str | None] = mapped_column(Text)
     created_at: Mapped[datetime] = mapped_column(DateTime, nullable=False,
-                                                 default=datetime.utcnow,
+                                                 default=utcnow,
                                                  server_default=text("now()"))
     updated_at: Mapped[datetime] = mapped_column(DateTime, nullable=False,
-                                                 default=datetime.utcnow,
+                                                 default=utcnow,
                                                  server_default=text("now()"))
     user: Mapped[User] = relationship()
     project: Mapped[Project | None] = relationship()
@@ -124,10 +130,10 @@ class Standup(Base):
                                         server_default="manual")
     transcript_id: Mapped[uuid.UUID | None] = mapped_column(UUID(as_uuid=True))
     created_at: Mapped[datetime] = mapped_column(DateTime, nullable=False,
-                                                 default=datetime.utcnow,
+                                                 default=utcnow,
                                                  server_default=text("now()"))
     updated_at: Mapped[datetime] = mapped_column(DateTime, nullable=False,
-                                                 default=datetime.utcnow,
+                                                 default=utcnow,
                                                  server_default=text("now()"))
     user: Mapped[User] = relationship()
     __table_args__ = (UniqueConstraint("user_id", "date", "kind",
@@ -149,7 +155,7 @@ class Transcript(Base):
     summary: Mapped[str | None] = mapped_column(Text)
     processed_at: Mapped[datetime | None] = mapped_column(DateTime)
     created_at: Mapped[datetime] = mapped_column(DateTime, nullable=False,
-                                                 default=datetime.utcnow,
+                                                 default=utcnow,
                                                  server_default=text("now()"))
 
 
@@ -167,7 +173,7 @@ class AiProposal(Base):
     reviewed_by_id: Mapped[uuid.UUID | None] = mapped_column(UUID(as_uuid=True))
     reviewed_at: Mapped[datetime | None] = mapped_column(DateTime)
     created_at: Mapped[datetime] = mapped_column(DateTime, nullable=False,
-                                                 default=datetime.utcnow,
+                                                 default=utcnow,
                                                  server_default=text("now()"))
     transcript: Mapped[Transcript] = relationship()
     user: Mapped[User | None] = relationship()
@@ -186,7 +192,7 @@ class AuditLog(Base):
     entity_id: Mapped[str | None] = mapped_column(Text)
     detail: Mapped[dict | None] = mapped_column(JSONB)
     created_at: Mapped[datetime] = mapped_column(DateTime, nullable=False,
-                                                 default=datetime.utcnow,
+                                                 default=utcnow,
                                                  server_default=text("now()"))
     __table_args__ = (Index("audit_created_idx", "created_at"),)
 
