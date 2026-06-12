@@ -244,8 +244,9 @@ from functools import lru_cache
 from pydantic_settings import BaseSettings, SettingsConfigDict
 
 class Settings(BaseSettings):
+    # backend owns its own .env (backend/.env); frontend has a separate one
     model_config = SettingsConfigDict(
-        env_file=("../.env", ".env"), env_file_encoding="utf-8", extra="ignore"
+        env_file=".env", env_file_encoding="utf-8", extra="ignore"
     )
 
     DATABASE_URL: str
@@ -253,6 +254,7 @@ class Settings(BaseSettings):
     AWS_REGION: str = "ap-southeast-1"
     BEDROCK_MODEL_ID: str = "global.anthropic.claude-sonnet-4-5-20250929-v1:0"
     APP_TIMEZONE: str = "Asia/Kolkata"
+    FRONTEND_ORIGIN: str = "http://localhost:3000"  # CORS
     COOKIE_SECURE: bool = False  # set true behind HTTPS in prod
     SESSION_TTL_DAYS: int = 7
 
@@ -282,6 +284,8 @@ engine = create_engine(get_settings().sqlalchemy_url, pool_pre_ping=True)
 SessionLocal = sessionmaker(bind=engine, autoflush=False, expire_on_commit=False)
 ```
 (Note: `tests/test_config.py` constructs `Settings` directly so it never touches `.env` or the engine.)
+
+Also in this task: create `backend/.env` (gitignored) with `DATABASE_URL` (Neon), `AUTH_SECRET`, AWS vars, and update `app/main.py` CORS to `allow_origins=[get_settings().FRONTEND_ORIGIN]`.
 
 - [ ] **Step 4: Run tests — pass. Commit** `feat(backend): settings + db session`
 
@@ -3333,12 +3337,13 @@ CMD ["npm", "run", "start"]
 services:
   backend:
     build: ./backend
-    env_file: .env            # DATABASE_URL (Neon), AUTH_SECRET, AWS_*, BEDROCK_MODEL_ID
+    env_file: backend/.env    # DATABASE_URL (Neon), AUTH_SECRET, AWS_*, BEDROCK_MODEL_ID, FRONTEND_ORIGIN
     ports: ["8000:8000"]
   frontend:
     build: ./frontend
+    env_file: frontend/.env   # BACKEND_URL (in compose: http://backend:8000)
     environment:
-      BACKEND_URL: http://backend:8000
+      BACKEND_URL: http://backend:8000   # overrides the file inside the compose network
     ports: ["3000:3000"]
     depends_on: [backend]
   db-test:
@@ -3348,7 +3353,9 @@ services:
     ports: ["5433:5432"]
     profiles: ["test"]
 ```
-Move `frontend/.env.example` to root `.env.example`, trimmed to what's still used: `DATABASE_URL`, `AUTH_SECRET`, `AWS_REGION`, `AWS_ACCESS_KEY_ID`, `AWS_SECRET_ACCESS_KEY`, `BEDROCK_MODEL_ID`, `APP_TIMEZONE`, `SEED_ADMIN_PASSWORD` (delete `AUTH_TRUST_HOST`, `AWS_BEARER_TOKEN_BEDROCK`, the `AUTH_MICROSOFT_*` block — Microsoft returns as an Integration in Phase 2; note that in the file comment).
+Two separate env files (deliberate — each service manages its own config/CORS, and `frontend/.env`'s `BACKEND_URL` can later point at the deployed backend URL):
+- `backend/.env.example`: `DATABASE_URL`, `AUTH_SECRET`, `AWS_REGION`, `AWS_ACCESS_KEY_ID`, `AWS_SECRET_ACCESS_KEY`, `BEDROCK_MODEL_ID`, `APP_TIMEZONE`, `FRONTEND_ORIGIN`, `SEED_ADMIN_PASSWORD` (no `AWS_BEARER_TOKEN_BEDROCK`, no `AUTH_MICROSOFT_*` — Microsoft returns as an Integration in Phase 2; note that in a comment)
+- `frontend/.env.example`: `BACKEND_URL=http://localhost:8000` (replace the old one)
 
 - [ ] **Step 3: Verify the full stack**
 
