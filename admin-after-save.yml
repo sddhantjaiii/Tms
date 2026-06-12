@@ -1,0 +1,592 @@
+- generic [active] [ref=e1]:
+  - generic [ref=e2]:
+    - complementary [ref=e3]:
+      - link "Pulse" [ref=e4] [cursor=pointer]:
+        - /url: /
+        - img [ref=e6]
+        - generic [ref=e8]: Pulse
+      - navigation [ref=e9]:
+        - link "Dashboard" [ref=e10] [cursor=pointer]:
+          - /url: /
+          - img [ref=e11]
+          - text: Dashboard
+        - link "Standups" [ref=e16] [cursor=pointer]:
+          - /url: /standups
+          - img [ref=e17]
+          - text: Standups
+        - link "Tasks" [ref=e23] [cursor=pointer]:
+          - /url: /tasks
+          - img [ref=e24]
+          - text: Tasks
+        - link "Monthly Tracker" [ref=e27] [cursor=pointer]:
+          - /url: /tracker
+          - img [ref=e28]
+          - text: Monthly Tracker
+        - link "Team" [ref=e30] [cursor=pointer]:
+          - /url: /team
+          - img [ref=e31]
+          - text: Team
+        - link "AI Assistant" [ref=e36] [cursor=pointer]:
+          - /url: /assistant
+          - img [ref=e37]
+          - text: AI Assistant
+        - link "Activity Log" [ref=e39] [cursor=pointer]:
+          - /url: /audit
+          - img [ref=e40]
+          - text: Activity Log
+        - link "Admin" [ref=e43] [cursor=pointer]:
+          - /url: /admin
+          - img [ref=e44]
+          - text: Admin
+      - generic [ref=e48]:
+        - generic [ref=e49]: SJ
+        - generic [ref=e50]:
+          - generic [ref=e51]: Siddhant Jaiswal
+          - generic [ref=e52]: AI Lead
+        - button "Sign out" [ref=e54] [cursor=pointer]:
+          - img [ref=e55]
+    - main [ref=e58]:
+      - generic [ref=e59]:
+        - generic [ref=e61]:
+          - heading "Admin" [level=1] [ref=e62]
+          - paragraph [ref=e63]: Org chart, access and projects. Manager assignments drive who can see whom.
+        - generic [ref=e64]:
+          - heading "People" [level=3] [ref=e65]
+          - paragraph [ref=e66]: Sign-in is email + password (set passwords here). A person with no manager is a top-of-chain (CEO-style) account — they see everyone below them. Admins see everything regardless. "Reports to" is what drives visibility.
+          - generic [ref=e67]:
+            - generic [ref=e68]:
+              - generic [ref=e69]:
+                - generic [ref=e70]: A
+                - textbox [ref=e71]: Aditya
+              - generic [ref=e72]:
+                - generic [ref=e73]: Email (M365)
+                - textbox [ref=e74]: aditya@klypup.com
+              - generic [ref=e75]:
+                - generic [ref=e76]: Role title
+                - textbox [ref=e77]: QA Engineer
+              - generic [ref=e78]:
+                - generic [ref=e79]: Reports to
+                - combobox [ref=e80]:
+                  - option "— No manager (top) —"
+                  - option "Akanksha"
+                  - option "Nandini"
+                  - option "Paras Asanani"
+                  - option "Prashant Rampal"
+                  - option "Priti Raghav"
+                  - option "Saket Thakur"
+                  - option "Satish Upreti" [selected]
+                  - option "Shivam Shrivastava"
+                  - option "Siddhant Jaiswal"
+              - generic [ref=e81]:
+                - generic [ref=e82]: Project
+                - combobox [ref=e83]:
+                  - option "—" [selected]
+                  - option "AI Platform Development"
+                  - option "Core Platform"
+                  - option "Infrastructure / Cloud"
+                  - option "Operations"
+                  - option "Testing & Automation"
+                  - option "Web Applications"
+              - generic [ref=e84]:
+                - generic [ref=e85]: Alloc %
+                - spinbutton [ref=e86]: "100"
+              - generic [ref=e87]:
+                - generic [ref=e88]: Set password ⚠ none yet
+                - textbox "Leave blank to keep" [ref=e89]
+              - generic [ref=e90]:
+                - generic [ref=e91]:
+                  - generic [ref=e92] [cursor=pointer]:
+                    - checkbox "Admin" [ref=e93]
+                    - text: Admin
+                  - generic [ref=e94] [cursor=pointer]:
+                    - checkbox "Active" [ref=e95]
+                    - text: Active
+                - generic [ref=e96]: Changes save automatically
+            - generic [ref=e97]:
+              - generic [ref=e98]:
+                - generic [ref=e99]: A
+                - textbox [ref=e100]: Akanksha
+              - generic [ref=e101]:
+                - generic [ref=e102]: Email (M365)
+                - textbox [ref=e103]: akanksha@klypup.com
+              - generic [ref=e104]:
+                - generic [ref=e105]: Role title
+                - textbox [ref=e106]: Software Engineer
+              - generic [ref=e107]:
+                - generic [ref=e108]: Reports to
+                - combobox [ref=e109]:
+                  - option "— No manager (top) —"
+                  - option "Aditya"
+                  - option "Nandini"
+                  - option "Paras Asanani"
+                  - option "Prashant Rampal"
+                  - option "Priti Raghav" [selected]
+                  - option "Saket Thakur"
+                  - option "Satish Upreti"
+                  - option "Shivam Shrivastava"
+                  - option "Siddhant Jaiswal"
+              - generic [ref=e110]:
+                - generic [ref=e111]: Project
+                - combobox [ref=e112]:
+                  - option "—"
+                  - option "AI Platform Development"
+                  - option "Core Platform" [selected]
+                  - option "Infrastructure / Cloud"
+                  - option "Operations"
+                  - option "Testing & Automation"
+                  - option "Web Applications"
+              - generic [ref=e113]:
+                - generic [ref=e114]: Alloc %
+                - spinbutton [ref=e115]: "100"
+              - generic [ref=e116]:
+                - generic [ref=e117]: Set password ⚠ none yet
+                - textbox "Leave blank to keep" [ref=e118]
+              - generic [ref=e119]:
+                - generic [ref=e120]:
+                  - generic [ref=e121] [cursor=pointer]:
+                    - checkbox "Admin" [ref=e122]
+                    - text: Admin
+                  - generic [ref=e123] [cursor=pointer]:
+                    - checkbox "Active" [ref=e124]
+                    - text: Active
+                - generic [ref=e125]: Changes save automatically
+            - generic [ref=e126]:
+              - generic [ref=e127]:
+                - generic [ref=e128]: "N"
+                - textbox [ref=e129]: Nandini
+              - generic [ref=e130]:
+                - generic [ref=e131]: Email (M365)
+                - textbox [ref=e132]: nandini@klypup.com
+              - generic [ref=e133]:
+                - generic [ref=e134]: Role title
+                - textbox [ref=e135]: Management
+              - generic [ref=e136]:
+                - generic [ref=e137]: Reports to
+                - combobox [ref=e138]:
+                  - option "— No manager (top) —"
+                  - option "Aditya"
+                  - option "Akanksha"
+                  - option "Paras Asanani"
+                  - option "Prashant Rampal" [selected]
+                  - option "Priti Raghav"
+                  - option "Saket Thakur"
+                  - option "Satish Upreti"
+                  - option "Shivam Shrivastava"
+                  - option "Siddhant Jaiswal"
+              - generic [ref=e139]:
+                - generic [ref=e140]: Project
+                - combobox [ref=e141]:
+                  - option "—"
+                  - option "AI Platform Development"
+                  - option "Core Platform"
+                  - option "Infrastructure / Cloud"
+                  - option "Operations" [selected]
+                  - option "Testing & Automation"
+                  - option "Web Applications"
+              - generic [ref=e142]:
+                - generic [ref=e143]: Alloc %
+                - spinbutton [ref=e144]: "100"
+              - generic [ref=e145]:
+                - generic [ref=e146]: Set password ⚠ none yet
+                - textbox "Leave blank to keep" [ref=e147]
+              - generic [ref=e148]:
+                - generic [ref=e149]:
+                  - generic [ref=e150] [cursor=pointer]:
+                    - checkbox "Admin" [ref=e151]
+                    - text: Admin
+                  - generic [ref=e152] [cursor=pointer]:
+                    - checkbox "Active" [checked] [ref=e153]
+                    - text: Active
+                - generic [ref=e154]: Changes save automatically
+            - generic [ref=e155]:
+              - generic [ref=e156]:
+                - generic [ref=e157]: PA
+                - textbox [ref=e158]: Paras Asanani
+              - generic [ref=e159]:
+                - generic [ref=e160]: Email (M365)
+                - textbox [ref=e161]: paras.asanani@klypup.com
+              - generic [ref=e162]:
+                - generic [ref=e163]: Role title
+                - textbox [ref=e164]: Fullstack Intern
+              - generic [ref=e165]:
+                - generic [ref=e166]: Reports to
+                - combobox [ref=e167]:
+                  - option "— No manager (top) —"
+                  - option "Aditya"
+                  - option "Akanksha"
+                  - option "Nandini"
+                  - option "Prashant Rampal"
+                  - option "Priti Raghav"
+                  - option "Saket Thakur"
+                  - option "Satish Upreti" [selected]
+                  - option "Shivam Shrivastava"
+                  - option "Siddhant Jaiswal"
+              - generic [ref=e168]:
+                - generic [ref=e169]: Project
+                - combobox [ref=e170]:
+                  - option "—"
+                  - option "AI Platform Development"
+                  - option "Core Platform"
+                  - option "Infrastructure / Cloud"
+                  - option "Operations"
+                  - option "Testing & Automation"
+                  - option "Web Applications" [selected]
+              - generic [ref=e171]:
+                - generic [ref=e172]: Alloc %
+                - spinbutton [ref=e173]: "100"
+              - generic [ref=e174]:
+                - generic [ref=e175]: Set password ⚠ none yet
+                - textbox "Leave blank to keep" [ref=e176]
+              - generic [ref=e177]:
+                - generic [ref=e178]:
+                  - generic [ref=e179] [cursor=pointer]:
+                    - checkbox "Admin" [ref=e180]
+                    - text: Admin
+                  - generic [ref=e181] [cursor=pointer]:
+                    - checkbox "Active" [checked] [ref=e182]
+                    - text: Active
+                - generic [ref=e183]: Changes save automatically
+            - generic [ref=e184]:
+              - generic [ref=e185]:
+                - generic [ref=e186]: PR
+                - textbox [ref=e187]: Prashant Rampal
+              - generic [ref=e188]:
+                - generic [ref=e189]: Email (M365)
+                - textbox [ref=e190]: prashant.rampal@klypup.com
+              - generic [ref=e191]:
+                - generic [ref=e192]: Role title
+                - textbox [ref=e193]: Non Ex Board Member
+              - generic [ref=e194]:
+                - generic [ref=e195]: Reports to
+                - combobox [ref=e196]:
+                  - option "— No manager (top) —"
+                  - option "Aditya"
+                  - option "Akanksha"
+                  - option "Nandini"
+                  - option "Paras Asanani"
+                  - option "Priti Raghav" [selected]
+                  - option "Saket Thakur"
+                  - option "Satish Upreti"
+                  - option "Shivam Shrivastava"
+                  - option "Siddhant Jaiswal"
+              - generic [ref=e197]:
+                - generic [ref=e198]: Project
+                - combobox [ref=e199]:
+                  - option "—" [selected]
+                  - option "AI Platform Development"
+                  - option "Core Platform"
+                  - option "Infrastructure / Cloud"
+                  - option "Operations"
+                  - option "Testing & Automation"
+                  - option "Web Applications"
+              - generic [ref=e200]:
+                - generic [ref=e201]: Alloc %
+                - spinbutton [ref=e202]: "100"
+              - generic [ref=e203]:
+                - generic [ref=e204]: Reset password
+                - textbox "Leave blank to keep" [ref=e205]
+              - generic [ref=e206]:
+                - generic [ref=e207]:
+                  - generic [ref=e208] [cursor=pointer]:
+                    - checkbox "Admin" [ref=e209]
+                    - text: Admin
+                  - generic [ref=e210] [cursor=pointer]:
+                    - checkbox "Active" [checked] [ref=e211]
+                    - text: Active
+                - generic [ref=e212]: Changes save automatically
+            - generic [ref=e213]:
+              - generic [ref=e214]:
+                - generic [ref=e215]: PR
+                - textbox [ref=e216]: Priti Raghav
+              - generic [ref=e217]:
+                - generic [ref=e218]: Email (M365)
+                - textbox [ref=e219]: pritiraghav@klypup.com
+              - generic [ref=e220]:
+                - generic [ref=e221]: Role title
+                - textbox [ref=e222]: CEO
+              - generic [ref=e223]:
+                - generic [ref=e224]: Reports to
+                - combobox [ref=e225]:
+                  - option "— No manager (top) —" [selected]
+                  - option "Aditya"
+                  - option "Akanksha"
+                  - option "Nandini"
+                  - option "Paras Asanani"
+                  - option "Prashant Rampal"
+                  - option "Saket Thakur"
+                  - option "Satish Upreti"
+                  - option "Shivam Shrivastava"
+                  - option "Siddhant Jaiswal"
+              - generic [ref=e226]:
+                - generic [ref=e227]: Project
+                - combobox [ref=e228]:
+                  - option "—" [selected]
+                  - option "AI Platform Development"
+                  - option "Core Platform"
+                  - option "Infrastructure / Cloud"
+                  - option "Operations"
+                  - option "Testing & Automation"
+                  - option "Web Applications"
+              - generic [ref=e229]:
+                - generic [ref=e230]: Alloc %
+                - spinbutton [ref=e231]: "100"
+              - generic [ref=e232]:
+                - generic [ref=e233]: Reset password
+                - textbox "Leave blank to keep" [ref=e234]
+              - generic [ref=e235]:
+                - generic [ref=e236]:
+                  - generic [ref=e237] [cursor=pointer]:
+                    - checkbox "Admin" [ref=e238]
+                    - text: Admin
+                  - generic [ref=e239] [cursor=pointer]:
+                    - checkbox "Active" [checked] [ref=e240]
+                    - text: Active
+                - generic [ref=e241]: Changes save automatically
+            - generic [ref=e242]:
+              - generic [ref=e243]:
+                - generic [ref=e244]: ST
+                - textbox [ref=e245]: Saket Thakur
+              - generic [ref=e246]:
+                - generic [ref=e247]: Email (M365)
+                - textbox [ref=e248]: saket.thakur@klypup.com
+              - generic [ref=e249]:
+                - generic [ref=e250]: Role title
+                - textbox [ref=e251]: AI Intern
+              - generic [ref=e252]:
+                - generic [ref=e253]: Reports to
+                - combobox [ref=e254]:
+                  - option "— No manager (top) —"
+                  - option "Aditya"
+                  - option "Akanksha"
+                  - option "Nandini"
+                  - option "Paras Asanani"
+                  - option "Prashant Rampal"
+                  - option "Priti Raghav"
+                  - option "Satish Upreti"
+                  - option "Shivam Shrivastava"
+                  - option "Siddhant Jaiswal" [selected]
+              - generic [ref=e255]:
+                - generic [ref=e256]: Project
+                - combobox [ref=e257]:
+                  - option "—"
+                  - option "AI Platform Development" [selected]
+                  - option "Core Platform"
+                  - option "Infrastructure / Cloud"
+                  - option "Operations"
+                  - option "Testing & Automation"
+                  - option "Web Applications"
+              - generic [ref=e258]:
+                - generic [ref=e259]: Alloc %
+                - spinbutton [ref=e260]: "100"
+              - generic [ref=e261]:
+                - generic [ref=e262]: Set password ⚠ none yet
+                - textbox "Leave blank to keep" [ref=e263]
+              - generic [ref=e264]:
+                - generic [ref=e265]:
+                  - generic [ref=e266] [cursor=pointer]:
+                    - checkbox "Admin" [ref=e267]
+                    - text: Admin
+                  - generic [ref=e268] [cursor=pointer]:
+                    - checkbox "Active" [checked] [ref=e269]
+                    - text: Active
+                - generic [ref=e270]: Changes save automatically
+            - generic [ref=e271]:
+              - generic [ref=e272]:
+                - generic [ref=e273]: SU
+                - textbox [ref=e274]: Satish Upreti
+              - generic [ref=e275]:
+                - generic [ref=e276]: Email (M365)
+                - textbox [ref=e277]: satish.upreti@klypup.com
+              - generic [ref=e278]:
+                - generic [ref=e279]: Role title
+                - textbox [ref=e280]: CEO
+              - generic [ref=e281]:
+                - generic [ref=e282]: Reports to
+                - combobox [ref=e283]:
+                  - option "— No manager (top) —"
+                  - option "Aditya"
+                  - option "Akanksha"
+                  - option "Nandini"
+                  - option "Paras Asanani"
+                  - option "Prashant Rampal"
+                  - option "Priti Raghav" [selected]
+                  - option "Saket Thakur"
+                  - option "Shivam Shrivastava"
+                  - option "Siddhant Jaiswal"
+              - generic [ref=e284]:
+                - generic [ref=e285]: Project
+                - combobox [ref=e286]:
+                  - option "—" [selected]
+                  - option "AI Platform Development"
+                  - option "Core Platform"
+                  - option "Infrastructure / Cloud"
+                  - option "Operations"
+                  - option "Testing & Automation"
+                  - option "Web Applications"
+              - generic [ref=e287]:
+                - generic [ref=e288]: Alloc %
+                - spinbutton [ref=e289]: "100"
+              - generic [ref=e290]:
+                - generic [ref=e291]: Reset password
+                - textbox "Leave blank to keep" [ref=e292]
+              - generic [ref=e293]:
+                - generic [ref=e294]:
+                  - generic [ref=e295] [cursor=pointer]:
+                    - checkbox "Admin" [ref=e296]
+                    - text: Admin
+                  - generic [ref=e297] [cursor=pointer]:
+                    - checkbox "Active" [checked] [ref=e298]
+                    - text: Active
+                - generic [ref=e299]: Changes save automatically
+            - generic [ref=e300]:
+              - generic [ref=e301]:
+                - generic [ref=e302]: SS
+                - textbox [ref=e303]: Shivam Shrivastava
+              - generic [ref=e304]:
+                - generic [ref=e305]: Email (M365)
+                - textbox [ref=e306]: shivam.shrivastava@klypup.com
+              - generic [ref=e307]:
+                - generic [ref=e308]: Role title
+                - textbox [ref=e309]: AI Engineer
+              - generic [ref=e310]:
+                - generic [ref=e311]: Reports to
+                - combobox [ref=e312]:
+                  - option "— No manager (top) —"
+                  - option "Aditya"
+                  - option "Akanksha"
+                  - option "Nandini"
+                  - option "Paras Asanani"
+                  - option "Prashant Rampal"
+                  - option "Priti Raghav"
+                  - option "Saket Thakur"
+                  - option "Satish Upreti"
+                  - option "Siddhant Jaiswal" [selected]
+              - generic [ref=e313]:
+                - generic [ref=e314]: Project
+                - combobox [ref=e315]:
+                  - option "—"
+                  - option "AI Platform Development"
+                  - option "Core Platform"
+                  - option "Infrastructure / Cloud" [selected]
+                  - option "Operations"
+                  - option "Testing & Automation"
+                  - option "Web Applications"
+              - generic [ref=e316]:
+                - generic [ref=e317]: Alloc %
+                - spinbutton [ref=e318]: "100"
+              - generic [ref=e319]:
+                - generic [ref=e320]: Set password ⚠ none yet
+                - textbox "Leave blank to keep" [ref=e321]
+              - generic [ref=e322]:
+                - generic [ref=e323]:
+                  - generic [ref=e324] [cursor=pointer]:
+                    - checkbox "Admin" [ref=e325]
+                    - text: Admin
+                  - generic [ref=e326] [cursor=pointer]:
+                    - checkbox "Active" [checked] [ref=e327]
+                    - text: Active
+                - generic [ref=e328]: Changes save automatically
+            - generic [ref=e329]:
+              - generic [ref=e330]:
+                - generic [ref=e331]: SJ
+                - textbox [ref=e332]: Siddhant Jaiswal
+              - generic [ref=e333]:
+                - generic [ref=e334]: Email (M365)
+                - textbox [ref=e335]: siddhant.jaiswal@klypup.com
+              - generic [ref=e336]:
+                - generic [ref=e337]: Role title
+                - textbox [ref=e338]: AI Lead
+              - generic [ref=e339]:
+                - generic [ref=e340]: Reports to
+                - combobox [ref=e341]:
+                  - option "— No manager (top) —"
+                  - option "Aditya"
+                  - option "Akanksha"
+                  - option "Nandini"
+                  - option "Paras Asanani"
+                  - option "Prashant Rampal"
+                  - option "Priti Raghav"
+                  - option "Saket Thakur"
+                  - option "Satish Upreti" [selected]
+                  - option "Shivam Shrivastava"
+              - generic [ref=e342]:
+                - generic [ref=e343]: Project
+                - combobox [ref=e344]:
+                  - option "—"
+                  - option "AI Platform Development" [selected]
+                  - option "Core Platform"
+                  - option "Infrastructure / Cloud"
+                  - option "Operations"
+                  - option "Testing & Automation"
+                  - option "Web Applications"
+              - generic [ref=e345]:
+                - generic [ref=e346]: Alloc %
+                - spinbutton [ref=e347]: "100"
+              - generic [ref=e348]:
+                - generic [ref=e349]: Reset password
+                - textbox "Leave blank to keep" [ref=e350]
+              - generic [ref=e351]:
+                - generic [ref=e352]:
+                  - generic [ref=e353] [cursor=pointer]:
+                    - checkbox "Admin" [checked] [ref=e354]
+                    - text: Admin
+                  - generic [ref=e355] [cursor=pointer]:
+                    - checkbox "Active" [checked] [ref=e356]
+                    - text: Active
+                  - generic [ref=e357]: (this is you)
+                - generic [ref=e358]: Changes save automatically
+          - generic [ref=e359]:
+            - img [ref=e360]
+            - textbox "Full name" [ref=e361]
+            - textbox "email@klypup.com" [ref=e362]
+            - textbox "Initial password (min 8)" [ref=e363]
+            - textbox "Role title" [ref=e364]
+            - combobox [ref=e365]:
+              - option "— No manager —"
+              - option "reports to Aditya"
+              - option "reports to Akanksha"
+              - option "reports to Nandini"
+              - option "reports to Paras Asanani"
+              - option "reports to Prashant Rampal"
+              - option "reports to Priti Raghav"
+              - option "reports to Saket Thakur"
+              - option "reports to Satish Upreti"
+              - option "reports to Shivam Shrivastava"
+              - option "reports to Siddhant Jaiswal" [selected]
+            - button "Add person" [ref=e366] [cursor=pointer]
+        - generic [ref=e367]:
+          - heading "Projects" [level=3] [ref=e368]
+          - list [ref=e369]:
+            - listitem [ref=e370]:
+              - text: AI Platform Development
+              - button "Delete project" [ref=e372] [cursor=pointer]:
+                - img [ref=e373]
+            - listitem [ref=e376]:
+              - text: Core Platform
+              - button "Delete project" [ref=e378] [cursor=pointer]:
+                - img [ref=e379]
+            - listitem [ref=e382]:
+              - text: Infrastructure / Cloud
+              - button "Delete project" [ref=e384] [cursor=pointer]:
+                - img [ref=e385]
+            - listitem [ref=e388]:
+              - text: Operations
+              - button "Delete project" [ref=e390] [cursor=pointer]:
+                - img [ref=e391]
+            - listitem [ref=e394]:
+              - text: Testing & Automation
+              - button "Delete project" [ref=e396] [cursor=pointer]:
+                - img [ref=e397]
+            - listitem [ref=e400]:
+              - text: Web Applications
+              - button "Delete project" [ref=e402] [cursor=pointer]:
+                - img [ref=e403]
+          - generic [ref=e406]:
+            - textbox "New project name" [ref=e407]
+            - textbox "Description (optional)" [ref=e408]
+            - button "Add project" [ref=e409] [cursor=pointer]:
+              - img [ref=e410]
+              - text: Add project
+  - button "Open Next.js Dev Tools" [ref=e416] [cursor=pointer]:
+    - img [ref=e417]
+  - alert [ref=e420]
