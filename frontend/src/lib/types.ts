@@ -157,6 +157,6 @@ export type ApiDashboard = {
   }>;
 };
 
-// Constants that were previously in @/db/schema
+// Status constants (mirrored from the backend models)
 export const MONTHLY_STATUSES = ["On Track", "Delayed", "At Risk", "Completed", "Not Started"] as const;
 export const TASK_STATUSES = ["Not Started", "In Progress", "Blocked", "Done"] as const;
