@@ -218,6 +218,16 @@ def _apply_approval(db: Session, me: User, p: AiProposal):
             if payload.get("blockers"):
                 task.blockers = payload["blockers"]
             task.updated_at = utcnow()
+    elif p.kind == "new_project":
+        from sqlalchemy import select as _select
+        from app.db.models import Project
+        name = (payload.get("name") or "").strip()
+        if name:
+            exists = db.execute(_select(Project).where(Project.name == name)).scalar_one_or_none()
+            if not exists:
+                db.add(Project(name=name, description=payload.get("description"),
+                               owner_id=p.user_id))
+        # if name missing or already exists, approving just resolves the proposal
     else:  # new_task, or unmatched task_update
         db.add(Task(
             user_id=p.user_id, month=month,

@@ -133,3 +133,77 @@ def test_saket_cannot_approve_foreign_proposal(client, seeded, db):
     assert client.post(f"/api/assistant/proposals/{p.id}/approve").status_code == 403
     assert client.post(f"/api/assistant/proposals/{p.id}/reassign",
                        json={"userId": str(seeded["saket"].id)}).status_code == 403
+
+
+# ---------------------------------------------------------------------------
+# Phase 2 — Meeting Layer extensions
+# ---------------------------------------------------------------------------
+
+def test_saket_cannot_see_managers_meetings(client, seeded, db):
+    from app.db.models import Meeting
+    from datetime import date
+    db.add(Meeting(owner_id=seeded["siddhant"].id, subject="Leadership sync",
+                   classification="leadership"))
+    db.flush()
+    login(client, "saket")
+    assert client.get("/api/meetings").json() == []
+
+
+def test_saket_cannot_open_managers_meeting(client, seeded, db):
+    from app.db.models import Meeting
+    m = Meeting(owner_id=seeded["siddhant"].id, subject="Leadership sync")
+    db.add(m); db.flush()
+    login(client, "saket")
+    assert client.get(f"/api/meetings/{m.id}").status_code == 404
+
+
+def test_saket_cannot_import_meetings(client, seeded):
+    login(client, "saket")
+    res = client.post("/api/meetings/import",
+                      data={"rawText": "x", "subject": "S", "meetingDate": "2026-06-13"},
+                      files={"file": ("e.txt", b"")})
+    assert res.status_code == 403
+
+
+def test_saket_search_excludes_manager_transcripts(client, seeded, db, monkeypatch):
+    from app.db.models import Transcript
+    from datetime import date
+    monkeypatch.setattr("app.services.chunks.embed_batch", lambda texts: [[0.2] * 1024 for _ in texts])
+    monkeypatch.setattr("app.services.chunks.embed_text", lambda t: [0.2] * 1024)
+    from app.services.chunks import embed_transcript
+    t = Transcript(uploader_id=seeded["siddhant"].id, meeting_date=date(2026, 6, 13),
+                   raw_text="Confidential leadership notes about restructuring.",
+                   meeting_subject="Leadership")
+    db.add(t); db.flush(); embed_transcript(db, t); db.flush()
+    login(client, "saket")
+    assert client.get("/api/search?q=restructuring").json() == []
+
+
+def test_saket_integration_tokens_are_his_own_only(client, seeded, db):
+    from app.db.models import Integration
+    from app.core.crypto import encrypt
+    db.add(Integration(user_id=seeded["siddhant"].id, provider="microsoft",
+                       access_token_enc=encrypt("siddhant-secret"), status="connected"))
+    db.flush()
+    login(client, "saket")
+    rows = client.get("/api/integrations").json()
+    assert rows == []
+    assert "siddhant-secret" not in str(rows)
+
+
+def test_saket_cannot_sync(client, seeded):
+    login(client, "saket")
+    assert client.post("/api/integrations/microsoft/sync").status_code == 403
+
+
+def test_saket_cannot_disconnect_managers_integration(client, seeded, db):
+    # disconnect only ever targets the caller's own row — siddhant's stays intact
+    from app.db.models import Integration
+    from sqlalchemy import select
+    db.add(Integration(user_id=seeded["siddhant"].id, provider="microsoft", status="connected"))
+    db.flush()
+    login(client, "saket")
+    client.delete("/api/integrations/microsoft")  # no-op for saket (he has no row)
+    still = db.execute(select(Integration).where(
+        Integration.user_id == seeded["siddhant"].id)).scalar_one_or_none()
+    assert still is not None  # siddhant's integration untouched

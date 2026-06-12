@@ -1,5 +1,5 @@
 import { redirect } from "next/navigation";
-import { CheckCheck, ClipboardList, MessageSquareText, PlusCircle, Sun } from "lucide-react";
+import { CheckCheck, ClipboardList, FolderPlus, MessageSquareText, PlusCircle, Sun } from "lucide-react";
 import { getMe, api } from "@/lib/api";
 import {
   approveAllForTranscript,
@@ -18,6 +18,7 @@ const KIND_META: Record<string, { label: string; icon: React.ReactNode }> = {
   standup: { label: "Standup entry", icon: <Sun className="h-3.5 w-3.5" /> },
   task_update: { label: "Task update", icon: <ClipboardList className="h-3.5 w-3.5" /> },
   new_task: { label: "New task", icon: <PlusCircle className="h-3.5 w-3.5" /> },
+  new_project: { label: "New project", icon: <FolderPlus className="h-3.5 w-3.5" /> },
 };
 
 export default async function AssistantPage() {
@@ -124,7 +125,17 @@ export default async function AssistantPage() {
                                 )}
 
                                 <div className="mt-1.5 space-y-1 text-xs text-neutral-600">
-                                  {p.kind === "standup" ? (
+                                  {p.kind === "new_project" ? (
+                                    <>
+                                      <p className="font-medium text-ink">{pay.name}</p>
+                                      {pay.description ? <p>{pay.description}</p> : null}
+                                      {pay.sourceMeetingSubject ? (
+                                        <p className="text-neutral-400">
+                                          from &quot;{pay.sourceMeetingSubject}&quot;
+                                        </p>
+                                      ) : null}
+                                    </>
+                                  ) : p.kind === "standup" ? (
                                     <>
                                       {pay.yesterday ? (
                                         <p>

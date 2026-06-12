@@ -10,6 +10,8 @@ import {
   ScrollText,
   Settings,
   LogOut,
+  CalendarDays,
+  Plug,
 } from "lucide-react";
 import { getMe } from "@/lib/api";
 import { Avatar } from "@/components/ui";
@@ -24,6 +26,7 @@ export default async function AppLayout({ children }: { children: React.ReactNod
     { href: "/tasks", label: "Tasks", icon: <ClipboardList className="h-4 w-4" /> },
     { href: "/tracker", label: "Monthly Tracker", icon: <Table2 className="h-4 w-4" /> },
     { href: "/team", label: "Team", icon: <Users className="h-4 w-4" /> },
+    { href: "/integrations", label: "Integrations", icon: <Plug className="h-4 w-4" /> },
     ...(manager
       ? [
           {
@@ -32,6 +35,7 @@ export default async function AppLayout({ children }: { children: React.ReactNod
             icon: <Sparkles className="h-4 w-4" />,
             badge: pendingProposals || undefined,
           },
+          { href: "/calendar", label: "Calendar", icon: <CalendarDays className="h-4 w-4" /> },
           { href: "/audit", label: "Activity Log", icon: <ScrollText className="h-4 w-4" /> },
         ]
       : []),

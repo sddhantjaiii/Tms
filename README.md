@@ -5,7 +5,7 @@ A two-service monorepo that replaces the IT Team Performance Tracker spreadsheet
 - **frontend/** — Next.js 15 (App Router, server actions, custom cookie session). The UI.
 - **backend/** — FastAPI + SQLAlchemy + Alembic + Strands Agents. Owns the database, auth, AI, and every API endpoint.
 
-Sign-in is email + password, admin-managed. Microsoft 365 sign-in and Teams transcript auto-fetch return as Integrations in Phase 2.
+Sign-in is email + password, admin-managed. Connecting a Microsoft 365 account (per user, in the Integrations tab) lets Pulse auto-fetch your Teams meeting transcripts.
 
 ---
 
@@ -21,6 +21,10 @@ Sign-in is email + password, admin-managed. Microsoft 365 sign-in and Teams tran
 
 **AI Assistant (standup automation).** Import a Teams meeting transcript — paste/upload (.vtt/.txt). Claude (via AWS Bedrock, Strands Agents) extracts per-person standup entries, task progress updates, and newly-mentioned tasks. Everything lands as **pending proposals** — a manager approves or rejects each one. Only approved items touch real data, and every applied change is tagged `AI` in the activity log.
 
+**Calendar & meeting layer (Phase 2).** Every transcribed meeting — pasted on the Calendar tab, or auto-fetched from a connected Microsoft account — becomes a meeting that the AI **classifies** (`standup | 1:1 | leadership | project | other`) and routes to the matching extractor: standups produce the standup/task proposals above; project discussions produce **new-project proposals**. Each transcript is chunked and embedded into pgvector, so the whole corpus is **semantically searchable** (`/api/search`), RBAC-scoped to what you're allowed to see.
+
+**Integrations (Phase 2).** Connect Microsoft 365 per user (OAuth, tokens encrypted at rest). A background job (every 30 min) and a manual "Sync now" button pull your recent transcribed meetings through the same classify→route→embed pipeline. Env-gated: with no Entra config the tab shows setup guidance and everything else still works via manual paste.
+
 **Admin & audit.** Manage people, emails, manager chain (cycle-proof), projects, admin/active flags. Full activity log.
 
 ---
@@ -31,7 +35,7 @@ Sign-in is email + password, admin-managed. Microsoft 365 sign-in and Teams tran
 |-------|------|
 | Frontend | Next.js 15, React 19, Tailwind CSS, Recharts |
 | Backend | FastAPI, SQLAlchemy 2, Alembic, psycopg3 |
-| AI | Strands Agents + AWS Bedrock (Claude) |
+| AI | Strands Agents + AWS Bedrock (Claude for chat/classify, Titan v2 for embeddings) |
 | Database | PostgreSQL + pgvector (Neon in prod; pgvector/pgvector:pg16 for local e2e) |
 | Auth | Custom cookie session (pulse\_session); bcrypt passwords |
 
@@ -53,14 +57,16 @@ cp .env.example .env             # then edit .env with your values
 
 _Existing Neon DB_ (tables already created by Drizzle — production):
 ```bash
-.venv/bin/alembic stamp d783a27e5e40   # mark baseline as already applied
-.venv/bin/alembic upgrade head          # applies only the pgvector extension
+.venv/bin/alembic stamp d783a27e5e40   # mark Phase-1 baseline as already applied
+.venv/bin/alembic upgrade head          # applies pgvector + the Phase-2 meeting tables
 ```
 
 _Fresh DB_ (tests, Docker, staging):
 ```bash
 .venv/bin/alembic upgrade head          # creates all tables + pgvector
 ```
+
+Migration heads: `66672f358c15` (Phase 1 pgvector) → `8b50dc3489c6` (Phase 2: integrations, meetings, transcript_chunks).
 
 **Seed data:**
 ```bash
@@ -105,6 +111,10 @@ Pick one method:
 
 Set `AWS_REGION` and `BEDROCK_MODEL_ID` in `backend/.env`. Enable the model in **Bedrock → Model access** first.
 
+**Embeddings run in a separate region.** Titan Text v2 (used for transcript embeddings/search) isn't available in every Claude region — e.g. it's absent in `ap-southeast-1`. Set `BEDROCK_EMBED_REGION` (default `ap-south-1`) and `BEDROCK_EMBED_MODEL_ID` (default `amazon.titan-embed-text-v2:0`) independently of the chat model. If you authenticate via `aws sso login`, install the CRT extra so boto3's login provider works: `pip install "botocore[crt]"` (already in `requirements.txt`).
+
+**Microsoft 365 (optional, Phase 2).** Leave the `AUTH_MICROSOFT_ENTRA_ID_*` vars blank to disable — the Integrations tab shows setup guidance and the Calendar tab still works via manual paste. To enable per-user connect, register a single-tenant Entra app with delegated Graph scopes (`User.Read`, `Calendars.Read`, `OnlineMeetings.Read`, `OnlineMeetingTranscript.Read.All` — the transcript scope needs admin consent), set `AUTH_MICROSOFT_ENTRA_ID_ID/SECRET/ISSUER` and `PUBLIC_BASE_URL`, and add `${PUBLIC_BASE_URL}/api/integrations/microsoft/callback` as the redirect URI. OAuth tokens are stored Fernet-encrypted (key derived from `AUTH_SECRET`) and never returned by the API; the connect flow is CSRF-protected by a per-request nonce bound to the signed-in session.
+
 ---
 
 ## Docker
@@ -126,13 +136,13 @@ docker compose -f docker-compose.yml -f docker-compose.test.yml --profile test e
 
 ## Tests
 
-**Backend (85 tests, includes Saket privacy suite):**
+**Backend (122 tests, includes the Saket privacy suite — the release gate):**
 ```bash
 cd backend
 .venv/bin/pytest -q -m "not bedrock"
 ```
 
-**Live AI smoke tests** (requires AWS credentials with Bedrock access):
+**Live AI tests** (requires AWS credentials with Bedrock access — Claude in `AWS_REGION`, Titan in `BEDROCK_EMBED_REGION`). Covers classification, embeddings, new-project detection, and the full classify→route→embed→search pipeline:
 ```bash
 cd backend
 .venv/bin/pytest -m bedrock
@@ -152,16 +162,18 @@ Set it up in **Admin → Users → Reports to**: CEO has no manager; CTO reports
 
 ---
 
-## Phase 2 note
+## Known fast-follows (tracked for Phase 3)
 
-Microsoft 365 sign-in and Teams transcript auto-fetch are scoped to Phase 2. When enabled, they will appear as Integrations in the UI — no env vars need to be set for Phase 1.
+Three list endpoints were ported 1:1 from the original app and remain org-wide rather than subtree-scoped. They expose metadata only and are deferred until Phase 3's private notes raise the stakes:
 
-## Known fast-follows (tracked for Phase 2)
-
-Three behaviors were ported 1:1 from the original app and are intentionally unchanged in Phase 1, but conflict with the spec's "scope every list by subtree" rule once more sensitive data lands:
-
-- Dashboard `recentAudit` is org-wide for every user (metadata only — actor + action name).
+- Dashboard `recentAudit` is org-wide for every user (actor + action name only).
 - `GET /api/audit` is manager-gated but not subtree-scoped, and rows include `detail` payloads.
-- `GET /api/assistant/transcripts` shows all managers all transcript subjects/summaries.
+- `GET /api/assistant/transcripts` and the meeting list show managers transcript subjects/summaries beyond their own subtree uploads. (Search, meeting detail, and chunk access ARE subtree-scoped — verified by the Saket suite.)
 
-All three get scoped when Phase 2's meeting classification and Phase 3's private notes arrive.
+## Roadmap
+
+- **Phase 1 ✓** — FastAPI backend, cookie auth, subtree RBAC, tracker/tasks/standups, AI standup proposals, xlsx export.
+- **Phase 2 ✓** — meeting layer: Calendar + Integrations tabs, classification, type-routed extraction, new-project proposals, pgvector embeddings + semantic search, Microsoft OAuth + background sync.
+- **Phase 3** — manager copilot chat over the search corpus, private manager notes.
+- **Phase 4** — hierarchical standup rollups + role-aware AI briefs.
+- **Phase 5** — derived utilization from standups/tasks.

@@ -74,7 +74,7 @@ export type ApiProposal = {
   transcriptId: string;
   userId: string | null;
   userName: string | null;
-  kind: string; // standup | task_update | new_task
+  kind: string; // standup | task_update | new_task | new_project
   payload: {
     memberName?: string;
     yesterday?: string;
@@ -86,6 +86,10 @@ export type ApiProposal = {
     percentComplete?: number;
     update?: string;
     note?: string;
+    // new_project
+    name?: string;
+    description?: string;
+    sourceMeetingSubject?: string;
   };
   status: string;
   meetingDate: string;
@@ -155,6 +159,20 @@ export type ApiDashboard = {
     viaAi: boolean;
     createdAt: string;
   }>;
+};
+
+export type ApiIntegration = {
+  provider: string; status: string; expiresAt: string | null; connectedAt: string;
+};
+
+export type ApiMeeting = {
+  id: string; subject: string | null; ownerName: string; startsAt: string | null;
+  classification: string | null; hasTranscript: boolean; transcriptId: string | null;
+  source: string; status: string;
+};
+export type ApiSearchHit = {
+  transcriptId: string; chunkIdx: number; text: string;
+  subject: string | null; meetingDate: string;
 };
 
 // Status constants (mirrored from the backend models)

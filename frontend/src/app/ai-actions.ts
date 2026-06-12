@@ -77,3 +77,14 @@ export async function generateTeamDigest(): Promise<{ text?: string; error?: str
     return { error: e instanceof Error ? e.message : "Digest generation failed" };
   }
 }
+
+export async function importMeeting(formData: FormData) {
+  try {
+    return await api<{ meetingId: string; classification: string; proposalCount: number }>(
+      "/api/meetings/import", { method: "POST", body: formData });
+  } catch (e) {
+    return { error: e instanceof Error ? e.message : String(e) };
+  } finally {
+    for (const p of ["/calendar", "/assistant"]) revalidatePath(p);
+  }
+}

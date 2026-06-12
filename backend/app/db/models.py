@@ -5,6 +5,7 @@ from sqlalchemy import (
     UniqueConstraint, text,
 )
 from sqlalchemy.dialects.postgresql import JSONB, UUID
+from pgvector.sqlalchemy import Vector
 from sqlalchemy.orm import Mapped, mapped_column, relationship
 from app.db.base import Base
 
@@ -195,6 +196,74 @@ class AuditLog(Base):
                                                  default=utcnow,
                                                  server_default=text("now()"))
     __table_args__ = (Index("audit_created_idx", "created_at"),)
+
+
+class Integration(Base):
+    __tablename__ = "integrations"
+    id: Mapped[uuid.UUID] = uuid_pk()
+    user_id: Mapped[uuid.UUID] = mapped_column(
+        UUID(as_uuid=True), ForeignKey("users.id", ondelete="CASCADE"), nullable=False)
+    provider: Mapped[str] = mapped_column(Text, nullable=False)  # 'microsoft'
+    access_token_enc: Mapped[str | None] = mapped_column(Text)
+    refresh_token_enc: Mapped[str | None] = mapped_column(Text)
+    scopes: Mapped[str | None] = mapped_column(Text)
+    status: Mapped[str] = mapped_column(Text, nullable=False, default="connected",
+                                        server_default="connected")
+    expires_at: Mapped[datetime | None] = mapped_column(DateTime)
+    created_at: Mapped[datetime] = mapped_column(DateTime, nullable=False,
+                                                 default=utcnow, server_default=text("now()"))
+    updated_at: Mapped[datetime] = mapped_column(DateTime, nullable=False,
+                                                 default=utcnow, server_default=text("now()"))
+    __table_args__ = (UniqueConstraint("user_id", "provider",
+                                       name="integration_user_provider_idx"),)
+
+
+class Meeting(Base):
+    __tablename__ = "meetings"
+    id: Mapped[uuid.UUID] = uuid_pk()
+    owner_id: Mapped[uuid.UUID] = mapped_column(
+        UUID(as_uuid=True), ForeignKey("users.id", ondelete="CASCADE"), nullable=False)
+    graph_event_id: Mapped[str | None] = mapped_column(Text)
+    subject: Mapped[str | None] = mapped_column(Text)
+    starts_at: Mapped[datetime | None] = mapped_column(DateTime)
+    ends_at: Mapped[datetime | None] = mapped_column(DateTime)
+    attendees: Mapped[list | None] = mapped_column(JSONB)  # ["Name", ...]
+    has_transcript: Mapped[bool] = mapped_column(Boolean, nullable=False, default=False,
+                                                 server_default=text("false"))
+    transcript_id: Mapped[uuid.UUID | None] = mapped_column(
+        UUID(as_uuid=True), ForeignKey("transcripts.id", ondelete="SET NULL"))
+    classification: Mapped[str | None] = mapped_column(Text)  # standup|one_on_one|leadership|project|other
+    source: Mapped[str] = mapped_column(Text, nullable=False, default="manual",
+                                        server_default="manual")  # manual | graph
+    status: Mapped[str] = mapped_column(Text, nullable=False, default="new",
+                                        server_default="new")  # new | processed
+    created_at: Mapped[datetime] = mapped_column(DateTime, nullable=False,
+                                                 default=utcnow, server_default=text("now()"))
+    owner: Mapped[User] = relationship()
+    transcript: Mapped["Transcript | None"] = relationship()
+    __table_args__ = (
+        UniqueConstraint("owner_id", "graph_event_id", name="meeting_owner_graphevent_idx"),
+        Index("meetings_owner_starts_idx", "owner_id", "starts_at"),
+    )
+
+
+_now = text("now()")  # alias to avoid name clash with TranscriptChunk.text column attribute
+
+
+class TranscriptChunk(Base):
+    __tablename__ = "transcript_chunks"
+    id: Mapped[uuid.UUID] = uuid_pk()
+    transcript_id: Mapped[uuid.UUID] = mapped_column(
+        UUID(as_uuid=True), ForeignKey("transcripts.id", ondelete="CASCADE"), nullable=False)
+    chunk_idx: Mapped[int] = mapped_column(Integer, nullable=False)
+    text: Mapped[str] = mapped_column(Text, nullable=False)
+    embedding = mapped_column(Vector(1024))
+    meta: Mapped[dict | None] = mapped_column(JSONB)
+    created_at: Mapped[datetime] = mapped_column(DateTime, nullable=False,
+                                                 default=utcnow, server_default=_now)
+    __table_args__ = (
+        UniqueConstraint("transcript_id", "chunk_idx", name="chunk_transcript_idx_idx"),
+    )
 
 
 MONTHLY_STATUSES = ["On Track", "Delayed", "At Risk", "Completed", "Not Started"]
