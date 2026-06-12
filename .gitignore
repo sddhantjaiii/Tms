@@ -6,3 +6,13 @@ node_modules
 .DS_Store
 drizzle/meta
 .playwright-mcp/
+
+# Monorepo-specific ignores
+frontend/node_modules/
+frontend/.next/
+frontend/.env
+frontend/drizzle/meta/
+backend/.venv/
+backend/__pycache__/
+**/__pycache__/
+backend/.pytest_cache/
