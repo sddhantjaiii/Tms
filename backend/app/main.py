@@ -48,3 +48,6 @@ app.include_router(assistant.router)
 
 from app.api import search
 app.include_router(search.router)
+
+from app.api import meetings
+app.include_router(meetings.router)
