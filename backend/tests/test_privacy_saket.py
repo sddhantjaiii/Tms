@@ -1,0 +1,135 @@
+"""THE SAKET SUITE — spec §3 privacy matrix, Phase 1 rows.
+A report must never read or write upward or sideways. Every assertion here is
+a release gate; extend this file in every later phase (private notes, briefs,
+rollups, RAG)."""
+import pytest
+from tests.conftest import login
+
+
+@pytest.fixture
+def seeded(client, org, db):
+    """Siddhant creates data about/around his team + himself."""
+    from app.db.models import MonthlyReview, Standup, Task
+    from datetime import date
+    db.add_all([
+        Standup(user_id=org["siddhant"].id, date=date(2026, 6, 12), kind="morning",
+                yesterday="mgr work", today="mgr plan"),
+        Standup(user_id=org["shivam"].id, date=date(2026, 6, 12), kind="morning",
+                yesterday="shivam work", today="shivam plan"),
+        Task(user_id=org["siddhant"].id, month=date(2026, 6, 1), title="Mgr task"),
+        Task(user_id=org["shivam"].id, month=date(2026, 6, 1), title="Shivam task"),
+        MonthlyReview(user_id=org["shivam"].id, month=date(2026, 6, 1),
+                      remarks="manager-only remark about shivam"),
+    ])
+    db.flush()
+    return org
+
+
+def test_saket_user_list_contains_only_saket(client, seeded):
+    login(client, "saket")
+    assert {u["name"] for u in client.get("/api/users").json()} == {"Saket"}
+
+
+def test_saket_cannot_read_manager_profile(client, seeded):
+    login(client, "saket")
+    assert client.get(f"/api/users/{seeded['siddhant'].id}").status_code == 403
+
+
+def test_saket_sees_no_foreign_standups(client, seeded):
+    login(client, "saket")
+    rows = client.get("/api/standups?from=2026-06-01&to=2026-06-30").json()
+    assert rows == []
+
+
+def test_saket_sees_no_foreign_tasks_or_reviews(client, seeded):
+    login(client, "saket")
+    assert client.get("/api/tasks?month=2026-06-01").json() == []
+    assert client.get("/api/reviews?month=2026-06-01").json() == []
+
+
+def test_saket_cannot_filter_into_managers_data(client, seeded):
+    login(client, "saket")
+    sid = str(seeded["siddhant"].id)
+    assert client.get(f"/api/tasks?month=2026-06-01&userId={sid}").status_code == 403
+    assert client.get(f"/api/reviews?month=2026-06-01&userId={sid}").status_code == 403
+
+
+def test_saket_cannot_write_upward_or_sideways(client, seeded):
+    login(client, "saket")
+    for target in ("siddhant", "shivam"):
+        res = client.put("/api/standups", json={
+            "userId": str(seeded[target].id), "date": "2026-06-12",
+            "kind": "evening", "yesterday": "forged"})
+        assert res.status_code == 403, target
+
+
+def test_saket_cannot_touch_foreign_tasks_or_reviews(client, seeded):
+    login(client, "saket")
+    res = client.put("/api/reviews", json={
+        "userId": str(seeded["shivam"].id), "month": "2026-06-01",
+        "tasksPlanned": 1, "tasksCompleted": 1})
+    assert res.status_code == 403
+    res = client.post("/api/tasks", json={
+        "userId": str(seeded["shivam"].id), "title": "forged", "month": "2026-06-01"})
+    assert res.status_code == 403
+
+
+def test_saket_blocked_from_manager_surfaces(client, seeded):
+    login(client, "saket")
+    assert client.get("/api/audit").status_code == 403
+    assert client.get("/api/assistant/proposals").status_code == 403
+    assert client.get("/api/assistant/transcripts").status_code == 403
+    assert client.post("/api/assistant/digest").status_code == 403
+    assert client.get("/api/assistant/teams").status_code == 403
+    res = client.post("/api/assistant/transcripts",
+                      data={"rawText": "x", "kind": "morning",
+                            "meetingDate": "2026-06-12", "subject": "S"},
+                      files={"file": ("e.txt", b"")})
+    assert res.status_code == 403
+
+
+def test_saket_cannot_use_admin_endpoints(client, seeded):
+    login(client, "saket")
+    assert client.post("/api/admin/users",
+                       json={"name": "X", "email": "x@k.com"}).status_code == 403
+    assert client.patch(f"/api/admin/users/{seeded['saket'].id}",
+                        json={"isAdmin": True}).status_code == 403
+
+
+def test_saket_dashboard_holds_only_his_own_world(client, seeded):
+    login(client, "saket")
+    d = client.get("/api/dashboard?month=2026-06-01").json()
+    assert d["stats"]["activeMembers"] == 1
+    assert d["reviews"] == []
+    assert d["blockers"] == []
+    assert all(m["name"] == "Saket" for m in d["standupsToday"]["members"])
+    text = str(d)
+    assert "manager-only remark" not in text
+    assert "Shivam task" not in text and "Mgr task" not in text
+
+
+def test_saket_export_excludes_team(client, seeded):
+    login(client, "saket")
+    res = client.get("/api/reviews/export?month=2026-06-01")
+    assert res.status_code == 200  # own export allowed…
+    from openpyxl import load_workbook
+    import io
+    wb = load_workbook(io.BytesIO(res.content))
+    text = "\n".join(str(c.value) for row in wb.active.iter_rows() for c in row)
+    assert "Shivam" not in text and "manager-only remark" not in text
+
+
+def test_saket_cannot_approve_foreign_proposal(client, seeded, db):
+    """Even if saket learns a proposal id, he can't approve/reject sideways."""
+    from app.db.models import AiProposal, Transcript
+    from datetime import date
+    t = Transcript(uploader_id=seeded["siddhant"].id, meeting_date=date(2026, 6, 12),
+                   raw_text="x")
+    db.add(t); db.flush()
+    p = AiProposal(transcript_id=t.id, user_id=seeded["shivam"].id, kind="standup",
+                   payload={"yesterday": "secret"})
+    db.add(p); db.flush()
+    login(client, "saket")
+    assert client.post(f"/api/assistant/proposals/{p.id}/approve").status_code == 403
+    assert client.post(f"/api/assistant/proposals/{p.id}/reassign",
+                       json={"userId": str(seeded["saket"].id)}).status_code == 403

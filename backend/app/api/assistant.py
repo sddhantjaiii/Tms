@@ -201,7 +201,10 @@ def _apply_approval(db: Session, me: User, p: AiProposal):
         db.execute(stmt)
     elif p.kind == "task_update" and payload.get("matchedTaskId"):
         task = db.get(Task, uuid.UUID(payload["matchedTaskId"]))
-        if task:
+        # only mutate the matched task if it still belongs to the proposal's
+        # assignee — a reassign after matching must not let an approval write
+        # into another member's task
+        if task and task.user_id == p.user_id:
             stamp = t.meeting_date.strftime("%m-%d")
             if payload.get("update"):
                 task.weekly_update = "\n".join(
@@ -255,10 +258,22 @@ def approve(proposal_id: uuid.UUID, db: Session = Depends(get_db),
     return {"ok": True}
 
 
+def _can_touch_proposal(db: Session, me: User, p: AiProposal) -> bool:
+    """Caller may act on a proposal if it's theirs, about someone they manage,
+    or unassigned from a transcript they uploaded. (Hardened beyond the original
+    app, which left reject/reassign unguarded — caught by the Saket suite.)"""
+    return (me.is_admin
+            or p.user_id == me.id
+            or (p.user_id is not None and can_manage(db, me, p.user_id))
+            or (p.user_id is None and p.transcript.uploader_id == me.id))
+
+
 @router.post("/proposals/{proposal_id}/reject")
 def reject(proposal_id: uuid.UUID, db: Session = Depends(get_db),
            me: User = Depends(get_current_user)):
     p = _load_proposal(db, proposal_id)
+    if not _can_touch_proposal(db, me, p):
+        raise HTTPException(403, "Not allowed")
     if p.status != "pending":
         return {"ok": True}
     p.status = "rejected"; p.reviewed_by_id = me.id; p.reviewed_at = utcnow()
@@ -276,6 +291,11 @@ class ReassignIn(BaseModel):
 def reassign(proposal_id: uuid.UUID, body: ReassignIn, db: Session = Depends(get_db),
              me: User = Depends(get_current_user)):
     p = _load_proposal(db, proposal_id)
+    # caller needs rights over the proposal itself AND over the new assignee —
+    # checking only the target let a member steal foreign proposals by passing
+    # their own id
+    if not _can_touch_proposal(db, me, p):
+        raise HTTPException(403, "Not allowed")
     if not (can_manage(db, me, body.userId) or body.userId == me.id):
         raise HTTPException(403, "Not allowed")
     p.user_id = body.userId
