@@ -1,0 +1,18 @@
+# Copy to terraform.tfvars and fill in. terraform.tfvars is gitignored.
+
+# --- pipeline source (your GitHub monorepo) ---
+github_owner  = "your-org-or-user"
+github_repo   = "pulse"
+github_branch = "main"
+
+# --- frontend (Vercel) URL: drives CORS + OAuth redirect base on the backend ---
+frontend_origin = "https://pulse.vercel.app"
+
+# --- secrets (stored as SSM SecureString; keep this file out of git) ---
+database_url = "postgresql://neondb_owner:PASSWORD@ep-xxxx-pooler.ap-southeast-1.aws.neon.tech/neondb?sslmode=require"
+auth_secret  = "REPLACE_WITH_A_32+_BYTE_RANDOM_STRING"
+
+# --- optional overrides (sensible defaults in variables.tf) ---
+# region      = "ap-southeast-1"
+# task_cpu    = "1024"
+# task_memory = "2048"

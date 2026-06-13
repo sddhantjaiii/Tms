@@ -1,0 +1,23 @@
+version: 0.2
+
+# Backend deploy: build the FastAPI image, push to ECR with the commit SHA as an
+# immutable tag, then point the ECS Express service at it. env + secrets come from
+# PRIMARY_CONTAINER_TEMPLATE (templated by Terraform) so they stay in sync.
+
+phases:
+  pre_build:
+    commands:
+      - aws ecr get-login-password --region "$AWS_DEFAULT_REGION" | docker login --username AWS --password-stdin "$ECR_URL"
+      - TAG="${CODEBUILD_RESOLVED_SOURCE_VERSION:-latest}"
+      - IMAGE_URI="$ECR_URL:$TAG"
+      - echo "Building $IMAGE_URI"
+  build:
+    commands:
+      - docker build -t "$IMAGE_URI" -f backend/Dockerfile backend
+      - docker push "$IMAGE_URI"
+  post_build:
+    commands:
+      # Inject the freshly-pushed image into the templated container def, then deploy.
+      - PRIMARY_CONTAINER=$(printf '%s' "$PRIMARY_CONTAINER_TEMPLATE" | jq -c --arg img "$IMAGE_URI" '.image = $img')
+      - aws ecs update-express-gateway-service --service-arn "$SERVICE_ARN" --primary-container "$PRIMARY_CONTAINER"
+      - echo "Deployed $IMAGE_URI to $SERVICE_ARN"

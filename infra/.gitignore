@@ -1,0 +1,12 @@
+# Local state + secrets — never commit these.
+.terraform/
+*.tfstate
+*.tfstate.*
+crash.log
+terraform.tfvars
+*.auto.tfvars
+override.tf
+override.tf.json
+
+# Keep: versions.tf, *.tf, .terraform.lock.hcl, terraform.tfvars.example
+!.terraform.lock.hcl
