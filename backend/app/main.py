@@ -1,6 +1,8 @@
 from contextlib import asynccontextmanager
+from botocore.exceptions import BotoCoreError, ClientError
 from fastapi import FastAPI
 from fastapi.middleware.cors import CORSMiddleware
+from fastapi.responses import JSONResponse
 from app.core.config import get_settings
 from app.scheduler import start_scheduler
 
@@ -20,6 +22,41 @@ app.add_middleware(
     allow_methods=["*"],
     allow_headers=["*"],
 )
+
+# --- AI / AWS Bedrock error handling -----------------------------------------
+# Every AI feature (brief, copilot/chat, transcript ingest, utilization, rollup,
+# recognition-detect, review-draft, embeddings) calls AWS Bedrock via
+# strands/botocore. When the SSO token expires botocore raises
+# LoginRefreshRequired (a subclass of BotoCoreError); access/throttle issues
+# raise ClientError. Without these handlers those bubble up as opaque 500s.
+# We return a clean 503 with an actionable message instead.
+_AI_UNAVAILABLE = (
+    "AI is temporarily unavailable. The AWS session may need re-authentication "
+    "(run 'aws sso login')."
+)
+
+
+@app.exception_handler(BotoCoreError)
+async def _botocore_exc_handler(request, exc):
+    # Covers LoginRefreshRequired (expired SSO token) and every other
+    # BotoCoreError subclass (connection/endpoint/credential failures).
+    return JSONResponse(status_code=503, content={"detail": _AI_UNAVAILABLE})
+
+
+@app.exception_handler(ClientError)
+async def _client_error_handler(request, exc):
+    code = (exc.response or {}).get("Error", {}).get("Code", "")
+    if code in ("ThrottlingException", "TooManyRequestsException"):
+        detail = "AI is busy right now (rate limited) — please retry in a moment."
+    elif code in (
+        "AccessDeniedException",
+        "UnrecognizedClientException",
+        "ExpiredTokenException",
+    ):
+        detail = "AI access was denied — check AWS credentials/permissions."
+    else:
+        detail = _AI_UNAVAILABLE
+    return JSONResponse(status_code=503, content={"detail": detail})
 
 @app.get("/api/health")
 def health():
