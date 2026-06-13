@@ -194,6 +194,9 @@ export type ApiCheckin = { id:string; goalId:string; byUserId:string|null; progr
 export type ApiAgentKey = { id:string; label:string|null; active:boolean; createdAt:string; lastUsedAt:string|null };
 export type ApiMoodPoint = { date:string; avgMood:number; count:number };
 
+export type ApiReviewDraft = { remarks:string; suggestedScore:number|null; rationale:string; evidence:{entity:string;entityId:string;label:string}[] };
+export type ApiNotifyStatus = { email:boolean; teams:boolean; slack:boolean };
+
 // Status constants (mirrored from the backend models)
 export const MONTHLY_STATUSES = ["On Track", "Delayed", "At Risk", "Completed", "Not Started"] as const;
 export const TASK_STATUSES = ["Not Started", "In Progress", "Blocked", "Done"] as const;

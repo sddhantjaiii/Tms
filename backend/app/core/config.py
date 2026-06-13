@@ -24,6 +24,22 @@ class Settings(BaseSettings):
     COOKIE_SECURE: bool = False  # set true behind HTTPS in prod
     SESSION_TTL_DAYS: int = 7
     SCHEDULER_ENABLED: bool = True  # conftest sets false so cron jobs never start in tests
+    # Notification delivery (all optional — every channel no-ops until configured)
+    SMTP_HOST: str = ""
+    SMTP_PORT: int = 587
+    SMTP_USER: str = ""
+    SMTP_PASSWORD: str = ""
+    SMTP_FROM: str = ""
+    TEAMS_WEBHOOK_URL: str = ""
+    SLACK_WEBHOOK_URL: str = ""
+
+    @property
+    def notify_status(self) -> dict:
+        return {
+            "email": bool(self.SMTP_HOST and self.SMTP_FROM),
+            "teams": bool(self.TEAMS_WEBHOOK_URL),
+            "slack": bool(self.SLACK_WEBHOOK_URL),
+        }
 
     @property
     def microsoft_enabled(self) -> bool:

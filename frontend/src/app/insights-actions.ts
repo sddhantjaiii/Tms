@@ -1,6 +1,7 @@
 "use server";
 import { revalidatePath } from "next/cache";
 import { api } from "@/lib/api";
+import type { ApiReviewDraft, ApiNotifyStatus } from "@/lib/types";
 
 export async function refreshBrief(formData: FormData) {
   const kind = String(formData.get("kind") ?? "morning");
@@ -35,4 +36,16 @@ export async function recomputeUtilization(formData: FormData) {
   if (date) qs.set("date", date);
   await api(`/api/utilization/recompute?${qs.toString()}`, { method: "POST" });
   revalidatePath("/tracker");
+}
+
+export async function draftReview(formData: FormData): Promise<ApiReviewDraft> {
+  const userId = String(formData.get("userId"));
+  const month = String(formData.get("month") ?? "");
+  const qs = new URLSearchParams({ userId });
+  if (month) qs.set("month", month);
+  return api<ApiReviewDraft>(`/api/reviews/draft?${qs.toString()}`, { method: "POST" });
+}
+
+export async function testNotify(): Promise<ApiNotifyStatus> {
+  return api<ApiNotifyStatus>("/api/notify/test", { method: "POST" });
 }

@@ -102,3 +102,9 @@ app.include_router(agent_keys.router)
 
 from app.api import mood
 app.include_router(mood.router)
+
+from app.api import review_draft
+app.include_router(review_draft.router)
+
+from app.api import notify
+app.include_router(notify.router)
