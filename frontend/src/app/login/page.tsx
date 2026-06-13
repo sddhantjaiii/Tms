@@ -26,7 +26,7 @@ export default async function LoginPage() {
         <div className="rounded-2xl border border-white/10 bg-white/5 p-6 backdrop-blur">
           <LoginForm />
 
-          <p className="mt-4 text-center text-[11px] leading-relaxed text-neutral-500">
+          <p className="mt-4 text-center text-xs leading-relaxed text-neutral-400">
             Accounts are created by your admin. You&apos;ll see yourself and everyone who
             reports up to you.
           </p>

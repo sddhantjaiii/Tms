@@ -33,7 +33,7 @@ export default async function GoalsPage() {
         subtitle="Set goals, track progress, and check in — yours and your team's."
       />
 
-      <div className="grid gap-4 lg:grid-cols-5">
+      <div className="grid items-start gap-4 lg:grid-cols-5">
         <div className="space-y-4 lg:col-span-3">
           <Card className="card-pad">
             <h3 className="section-title mb-4 flex items-center gap-2">
@@ -66,7 +66,7 @@ export default async function GoalsPage() {
           ))}
         </div>
 
-        <div className="lg:col-span-2">
+        <div className="lg:col-span-2 lg:sticky lg:top-7 lg:self-start">
           <Card className="card-pad">
             <h3 className="section-title mb-4">New goal</h3>
             <GoalForm />

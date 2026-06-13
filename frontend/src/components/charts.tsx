@@ -15,6 +15,7 @@ import {
   XAxis,
   YAxis,
 } from "recharts";
+import { EmptyState } from "@/components/ui";
 
 const STATUS_COLORS: Record<string, string> = {
   "On Track": "#10b981",
@@ -45,7 +46,7 @@ export function PlannedVsCompletedChart({
           contentStyle={{ borderRadius: 12, border: "1px solid #e7e6e1", fontSize: 12 }}
         />
         <Legend wrapperStyle={{ fontSize: 12 }} />
-        <Bar dataKey="planned" name="Planned" fill="#c7d2fe" radius={[4, 4, 0, 0]} />
+        <Bar dataKey="planned" name="Planned" fill="#a5b4fc" radius={[4, 4, 0, 0]} />
         <Bar dataKey="completed" name="Completed" fill="#6366f1" radius={[4, 4, 0, 0]} />
       </BarChart>
     </ResponsiveContainer>
@@ -81,6 +82,10 @@ export function ScoreTrendChart({
 }: {
   data: { month: string; avg: number | null }[];
 }) {
+  const nonNullCount = data.filter((d) => d.avg != null).length;
+  if (nonNullCount < 2) {
+    return <EmptyState title="Trend builds as monthly reviews are saved" />;
+  }
   return (
     <ResponsiveContainer width="100%" height={260}>
       <LineChart data={data} margin={{ top: 8, right: 8, left: -22, bottom: 0 }}>

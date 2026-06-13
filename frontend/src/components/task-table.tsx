@@ -1,8 +1,10 @@
-import { ChevronDown, Plus, Save, Trash2 } from "lucide-react";
-import { createTask, deleteTask, updateManagerComment, updateTask } from "@/app/actions";
+import { ChevronDown, Plus, Save } from "lucide-react";
+import { createTask, updateManagerComment, updateTask } from "@/app/actions";
 import type { ApiTask, ApiUser } from "@/lib/types";
 import { TASK_STATUSES } from "@/lib/types";
 import { StatusBadge, EmptyState } from "@/components/ui";
+import { SubmitButton } from "@/components/submit-button";
+import { DeleteTaskButton } from "@/components/delete-task-button";
 
 type TaskWithUser = ApiTask & { user?: ApiUser };
 
@@ -39,7 +41,7 @@ export function TaskList({
                   name="title"
                   defaultValue={t.title}
                   disabled={!canEdit}
-                  className="input-bare min-w-40 flex-1 font-medium"
+                  className="input-bare min-w-0 flex-1 font-medium"
                 />
                 {canEdit ? (
                   <select name="status" defaultValue={t.status} className="input w-36 py-1.5">
@@ -60,7 +62,7 @@ export function TaskList({
                     disabled={!canEdit}
                     className="input w-16 py-1.5 text-right tabular-nums"
                   />
-                  <span className="text-xs text-neutral-400">%</span>
+                  <span className="text-xs text-neutral-500">%</span>
                 </div>
                 <div className="flex items-center gap-1" title="Estimated hours">
                   <input
@@ -73,7 +75,7 @@ export function TaskList({
                     placeholder="est"
                     className="input w-14 py-1.5 text-right tabular-nums"
                   />
-                  <span className="text-[11px] text-neutral-400">/</span>
+                  <span className="text-[11px] text-neutral-500">/</span>
                   <input
                     name="actualHours"
                     type="number"
@@ -85,7 +87,7 @@ export function TaskList({
                     title="Actual hours"
                     className="input w-14 py-1.5 text-right tabular-nums"
                   />
-                  <span className="text-xs text-neutral-400">h</span>
+                  <span className="text-xs text-neutral-500">h</span>
                 </div>
                 {t.hoursVariance != null ? (
                   <span
@@ -98,14 +100,15 @@ export function TaskList({
                   </span>
                 ) : null}
                 {canEdit ? (
-                  <button className="btn-ghost px-2.5 py-1.5" title="Save">
-                    <Save className="h-3.5 w-3.5" />
-                  </button>
+                  <SubmitButton className="btn-ghost px-2.5 py-1.5" pendingText="Saving…">
+                    <Save className="h-3.5 w-3.5" aria-label="Save" />
+                    <span className="sr-only">Save</span>
+                  </SubmitButton>
                 ) : null}
               </div>
 
               <details className="group border-t border-line/60">
-                <summary className="flex cursor-pointer items-center gap-1 px-3 py-1.5 text-[11px] font-medium text-neutral-400 hover:text-neutral-600">
+                <summary className="flex cursor-pointer items-center gap-1 px-3 py-1.5 text-[11px] font-medium text-neutral-500 hover:text-neutral-600">
                   <ChevronDown className="h-3 w-3 transition-transform group-open:rotate-180" />
                   Updates, dates & comments
                   {t.blockers ? <span className="ml-2 rounded bg-rose-50 px-1.5 text-[10px] text-rose-600">blocker</span> : null}
@@ -148,7 +151,9 @@ export function TaskList({
                   </div>
                   <div className="flex items-end justify-end gap-2">
                     {canEdit ? (
-                      <button className="btn-primary px-3 py-1.5 text-xs">Save changes</button>
+                      <SubmitButton className="btn-primary px-3 py-1.5 text-xs" pendingText="Saving…">
+                        Save changes
+                      </SubmitButton>
                     ) : null}
                   </div>
                 </div>
@@ -167,7 +172,9 @@ export function TaskList({
                     placeholder="Visible to the member"
                   />
                 </div>
-                <button className="btn-ghost px-3 py-1.5 text-xs">Save</button>
+                <SubmitButton className="btn-ghost px-3 py-1.5 text-xs" pendingText="Saving…">
+                  Save
+                </SubmitButton>
               </form>
             ) : t.managerComments ? (
               <p className="border-t border-line/60 bg-brand-50/40 px-3 py-2 text-xs text-neutral-600">
@@ -175,14 +182,7 @@ export function TaskList({
               </p>
             ) : null}
 
-            {(t.userId === viewerId || isManager) && (
-              <form action={deleteTask} className="border-t border-line/40 px-3 py-1.5 text-right">
-                <input type="hidden" name="taskId" value={t.id} />
-                <button className="inline-flex items-center gap-1 text-[11px] text-neutral-300 hover:text-rose-500">
-                  <Trash2 className="h-3 w-3" /> delete
-                </button>
-              </form>
-            )}
+            {(t.userId === viewerId || isManager) && <DeleteTaskButton taskId={t.id} />}
           </li>
         );
       })}
@@ -214,8 +214,10 @@ export function AddTaskForm({
       ) : (
         <input type="hidden" name="userId" value={userId} />
       )}
-      <input name="title" required placeholder="Add a task / deliverable…" className="input min-w-44 flex-1 py-1.5 text-sm" />
-      <button className="btn-primary px-3 py-1.5 text-xs">Add task</button>
+      <input name="title" required placeholder="Add a task / deliverable…" className="input min-w-0 flex-1 py-1.5 text-sm" />
+      <SubmitButton className="btn-primary px-3 py-1.5 text-xs" pendingText="Saving…">
+        Add task
+      </SubmitButton>
     </form>
   );
 }

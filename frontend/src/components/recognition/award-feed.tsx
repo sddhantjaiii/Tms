@@ -1,6 +1,7 @@
 import { Lock } from "lucide-react";
 import { dateLabel } from "@/lib/utils";
 import { Avatar, EmptyState } from "@/components/ui";
+import { ValueIcon } from "@/components/value-icon";
 import type { ApiAward } from "@/lib/types";
 
 export function AwardFeed({ awards }: { awards: ApiAward[] }) {
@@ -24,7 +25,7 @@ export function AwardFeed({ awards }: { awards: ApiAward[] }) {
                 <span className="text-neutral-400">recognized</span>
                 <span className="font-medium">{a.toUserName}</span>
                 <span className={`bdg ${a.valueColorClass}`}>
-                  <i className={`ti ${a.valueIcon}`} /> {a.valueLabel}
+                  <ValueIcon icon={a.valueIcon} /> {a.valueLabel}
                 </span>
                 {a.visibility === "private" ? (
                   <span className="inline-flex items-center gap-1 text-[11px] text-neutral-400">

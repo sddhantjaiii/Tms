@@ -1,6 +1,7 @@
 import { Award } from "lucide-react";
 import { createAward } from "@/app/recognition-actions";
 import { EmptyState } from "@/components/ui";
+import { ValueIcon } from "@/components/value-icon";
 import type { ApiUser, ApiValue } from "@/lib/types";
 
 export function AwardForm({
@@ -62,7 +63,7 @@ export function AwardForm({
                 required
               />
               <span className={`bdg ${v.colorClass}`}>
-                <i className={`ti ${v.icon}`} /> {v.label}
+                <ValueIcon icon={v.icon} /> {v.label}
               </span>
               {v.tier === "leadership" ? (
                 <span className="ml-auto text-[10px] font-medium uppercase tracking-wide text-neutral-400">

@@ -1,4 +1,4 @@
-import { Award } from "lucide-react";
+import { Award, Sparkles } from "lucide-react";
 import { getMe, api } from "@/lib/api";
 import { Card, PageHeader } from "@/components/ui";
 import type { ApiUser, ApiValue, ApiAward, ApiLeaderboardRow } from "@/lib/types";
@@ -31,13 +31,28 @@ export default async function RecognitionPage() {
         subtitle="Celebrate teammates living the company values — badges, shout-outs and a friendly leaderboard."
       />
 
-      <div className="grid gap-4 lg:grid-cols-5">
+      <div className="grid items-start gap-4 lg:grid-cols-5">
         <div className="space-y-4 lg:col-span-3">
-          <Card className="card-pad">
-            <h3 className="section-title mb-4 flex items-center gap-2">
-              <Award className="h-4 w-4 text-brand-600" /> Give a badge
-            </h3>
-            <AwardForm members={members} values={values} meId={me.user.id} />
+          <Card className="overflow-hidden">
+            <div className="relative overflow-hidden border-b border-line bg-gradient-to-r from-brand-50 to-white px-5 py-4">
+              <div className="flex items-center gap-2.5">
+                <span className="grid h-9 w-9 shrink-0 place-items-center rounded-xl bg-white/70 text-brand-600 shadow-card backdrop-blur">
+                  <Award className="h-4 w-4" strokeWidth={2.2} />
+                </span>
+                <div className="min-w-0">
+                  <h3 className="flex items-center gap-1.5 text-sm font-semibold tracking-tight text-ink">
+                    Give a badge
+                    <Sparkles className="h-3.5 w-3.5 text-brand-500" />
+                  </h3>
+                  <p className="text-[11px] leading-tight text-neutral-500">
+                    Recognize a teammate living the company values.
+                  </p>
+                </div>
+              </div>
+            </div>
+            <div className="card-pad">
+              <AwardForm members={members} values={values} meId={me.user.id} />
+            </div>
           </Card>
 
           {me.isManager ? (
@@ -55,7 +70,7 @@ export default async function RecognitionPage() {
           </Card>
         </div>
 
-        <div className="lg:col-span-2">
+        <div className="lg:col-span-2 lg:sticky lg:top-7 lg:self-start">
           <Card className="card-pad">
             <h3 className="section-title mb-4">Leaderboard</h3>
             <Leaderboard rows={leaderboard} values={values} />
