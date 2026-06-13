@@ -6,6 +6,7 @@ import { Card, PageHeader, ScorePill, StatusBadge } from "@/components/ui";
 import { MONTHLY_STATUSES } from "@/lib/types";
 import { MonthNav } from "@/components/month-nav";
 import { UtilizationBar } from "@/components/utilization-bar";
+import { SubmitButton } from "@/components/submit-button";
 import type { ApiUser, ApiReview, ApiUtilization } from "@/lib/types";
 
 export const metadata = { title: "Monthly Tracker" };
@@ -78,15 +79,9 @@ export default async function TrackerPage({
       />
 
       <Card className="overflow-x-auto">
-        {/* Hidden per-row forms (inputs reference them via the `form` attribute) */}
-        {manager &&
-          members.map((m) => (
-            <form key={m.id} id={`row-${m.id}`} action={upsertMonthlyReview} className="hidden">
-              <input type="hidden" name="userId" value={m.id} />
-              <input type="hidden" name="month" value={month} />
-            </form>
-          ))}
-
+        {/* Each row's editable inputs bind to its per-row form (rendered in the Save
+            cell) via the `form` attribute; the SubmitButton lives inside that form so it
+            can track submission state with useFormStatus. */}
         <table className="table-base min-w-[1080px]">
           <thead>
             <tr>
@@ -135,11 +130,11 @@ export default async function TrackerPage({
                   <td className="font-medium">{m.name}</td>
                   <td className="text-neutral-500">{m.roleTitle}</td>
                   <td>
-                    <input form={fid} name="project" defaultValue={r?.project ?? m.projectName ?? ""} className="input-bare w-36" placeholder="Project" />
+                    <input form={fid} name="project" defaultValue={r?.project ?? m.projectName ?? ""} title={r?.project ?? m.projectName ?? ""} className="input-bare w-44" placeholder="Project" />
                     <input form={fid} type="hidden" name="coreTasks" defaultValue={r?.coreTasks ?? ""} />
                   </td>
                   <td>
-                    <input form={fid} name="allocationPct" type="number" min={0} max={100} defaultValue={r?.allocationPct ?? 100} className="input-bare w-14 text-right tabular-nums" />
+                    <input form={fid} name="allocationPct" type="number" min={0} max={100} defaultValue={r?.allocationPct ?? 100} className="input-bare w-16 text-right tabular-nums" />
                   </td>
                   <td>
                     <UtilizationBar util={utilByUser.get(m.id) ?? null} />
@@ -165,9 +160,13 @@ export default async function TrackerPage({
                     <input form={fid} name="remarks" defaultValue={r?.remarks ?? ""} placeholder="Remarks / blockers" className="input-bare w-full min-w-52 text-xs" />
                   </td>
                   <td>
-                    <button form={fid} className="btn-ghost px-2.5 py-1 text-xs">
-                      Save
-                    </button>
+                    <form id={fid} action={upsertMonthlyReview}>
+                      <input type="hidden" name="userId" value={m.id} />
+                      <input type="hidden" name="month" value={month} />
+                      <SubmitButton className="btn-ghost" pendingText="Saving…">
+                        Save
+                      </SubmitButton>
+                    </form>
                   </td>
                 </tr>
               );
@@ -189,7 +188,7 @@ export default async function TrackerPage({
         </table>
       </Card>
 
-      <p className="mt-3 text-xs text-neutral-400">
+      <p className="mt-3 text-xs text-neutral-500">
         {manager
           ? `Tip: "Start from last month" copies each member's project & allocation into ${monthLabel(month)} so you only fill in outcomes.`
           : "You see your own row. Managers see and edit their whole reporting line."}
