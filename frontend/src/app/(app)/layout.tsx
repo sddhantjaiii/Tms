@@ -64,7 +64,7 @@ export default async function AppLayout({ children }: { children: React.ReactNod
           <span className="text-lg font-semibold tracking-tight">Pulse</span>
         </Link>
 
-        <nav className="flex flex-1 flex-col gap-1">
+        <nav className="flex min-h-0 flex-1 flex-col gap-1 overflow-y-auto">
           {nav.map((item) => (
             <NavLink key={item.href} href={item.href} badge={"badge" in item ? item.badge : undefined}>
               {item.icon}
