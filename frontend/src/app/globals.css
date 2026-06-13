@@ -15,6 +15,9 @@
   ::selection {
     @apply bg-brand-100 text-brand-700;
   }
+  *:focus-visible {
+    @apply outline-none ring-2 ring-brand-500 ring-offset-2 ring-offset-paper;
+  }
 }
 
 @layer components {
@@ -28,7 +31,7 @@
     @apply text-2xl font-semibold tracking-tight;
   }
   .section-title {
-    @apply text-sm font-semibold uppercase tracking-wider text-neutral-400;
+    @apply text-sm font-semibold uppercase tracking-wider text-neutral-500;
   }
   .btn {
     @apply inline-flex items-center justify-center gap-1.5 rounded-lg px-3.5 py-2 text-sm font-medium transition-colors disabled:opacity-50 disabled:pointer-events-none;
@@ -46,7 +49,7 @@
     @apply btn border border-emerald-200 bg-emerald-50 text-emerald-700 hover:bg-emerald-100;
   }
   .input {
-    @apply w-full rounded-lg border border-line bg-white px-3 py-2 text-sm outline-none placeholder:text-neutral-400 focus:border-brand-500 focus:ring-2 focus:ring-brand-100;
+    @apply w-full rounded-lg border border-line bg-white px-3 py-2 text-sm outline-none placeholder:text-neutral-400 focus:border-brand-500 focus:ring-2 focus:ring-brand-500;
   }
   .label {
     @apply mb-1 block text-xs font-medium text-neutral-500;
@@ -55,7 +58,7 @@
     @apply w-full text-left text-sm;
   }
   .table-base thead th {
-    @apply border-b border-line px-3 py-2.5 text-[11px] font-semibold uppercase tracking-wider text-neutral-400;
+    @apply border-b border-line px-3 py-2.5 text-[11px] font-semibold uppercase tracking-wider text-neutral-500;
   }
   .table-base tbody td {
     @apply border-b border-line/60 px-3 py-2.5 align-top;
@@ -109,31 +112,4 @@
 .bdg-green {
   background: #eaf3de;
   color: #27500a;
-}
-
-@media (prefers-color-scheme: dark) {
-  .bdg-blue {
-    background: #042c53;
-    color: #b5d4f4;
-  }
-  .bdg-teal {
-    background: #04342c;
-    color: #9fe1cb;
-  }
-  .bdg-purple {
-    background: #26215c;
-    color: #cecbf6;
-  }
-  .bdg-coral {
-    background: #4a1b0c;
-    color: #f5c4b3;
-  }
-  .bdg-amber {
-    background: #412402;
-    color: #fac775;
-  }
-  .bdg-green {
-    background: #173404;
-    color: #c0dd97;
-  }
 }

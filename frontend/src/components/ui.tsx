@@ -119,7 +119,7 @@ export function Stat({
 }) {
   return (
     <Card className="card-pad">
-      <div className="text-xs font-medium uppercase tracking-wider text-neutral-400">{label}</div>
+      <div className="text-xs font-medium uppercase tracking-wider text-neutral-600">{label}</div>
       <div
         className={cn(
           "mt-1.5 text-2xl font-semibold tabular-nums tracking-tight",
@@ -130,7 +130,7 @@ export function Stat({
       >
         {value}
       </div>
-      {hint ? <div className="mt-1 text-xs text-neutral-400">{hint}</div> : null}
+      {hint ? <div className="mt-1 text-xs text-neutral-500">{hint}</div> : null}
     </Card>
   );
 }
@@ -139,7 +139,7 @@ export function EmptyState({ title, hint }: { title: string; hint?: string }) {
   return (
     <div className="flex flex-col items-center justify-center rounded-xl border border-dashed border-line py-10 text-center">
       <p className="text-sm font-medium text-neutral-500">{title}</p>
-      {hint ? <p className="mt-1 text-xs text-neutral-400">{hint}</p> : null}
+      {hint ? <p className="mt-1 text-xs text-neutral-500">{hint}</p> : null}
     </div>
   );
 }
