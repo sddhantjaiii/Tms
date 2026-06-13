@@ -35,11 +35,11 @@ export default async function StandupsPage({
           <div className="flex items-center gap-2">
             {me.isManager ? <TeamMoodTrend /> : null}
             <div className="flex items-center gap-1 rounded-lg border border-line bg-white p-0.5">
-              <Link href={`/standups?date=${shiftDate(date, -1)}`} className="rounded-md p-1.5 hover:bg-neutral-100">
+              <Link href={`/standups?date=${shiftDate(date, -1)}`} aria-label="Previous day" className="rounded-md p-1.5 hover:bg-neutral-100">
                 <ChevronLeft className="h-4 w-4" />
               </Link>
               <span className="min-w-40 px-1 text-center text-sm font-medium">{dateLabel(date)}</span>
-              <Link href={`/standups?date=${shiftDate(date, 1)}`} className="rounded-md p-1.5 hover:bg-neutral-100">
+              <Link href={`/standups?date=${shiftDate(date, 1)}`} aria-label="Next day" className="rounded-md p-1.5 hover:bg-neutral-100">
                 <ChevronRight className="h-4 w-4" />
               </Link>
             </div>
@@ -66,10 +66,10 @@ export default async function StandupsPage({
                 <Avatar name={m.name} size="sm" />
                 <div>
                   <div className="text-sm font-medium">{m.name}</div>
-                  <div className="text-[11px] text-neutral-400">{m.roleTitle}</div>
+                  <div className="text-[11px] text-neutral-500">{m.roleTitle}</div>
                 </div>
                 {!posted.has(m.id) ? (
-                  <span className="ml-auto badge bg-neutral-100 text-neutral-400">not posted</span>
+                  <span className="ml-auto badge bg-neutral-100 text-neutral-500">not posted</span>
                 ) : null}
               </div>
               <div className="grid gap-4 sm:grid-cols-2">

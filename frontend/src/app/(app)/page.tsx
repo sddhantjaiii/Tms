@@ -1,5 +1,5 @@
 import Link from "next/link";
-import { AlertTriangle, ArrowRight, CheckCircle2, Moon, Sun } from "lucide-react";
+import { AlertTriangle, ArrowRight, CheckCircle2, Circle } from "lucide-react";
 import { getMe, api } from "@/lib/api";
 import { completionRate, fmtPct, monthKey, monthLabel, dateLabel } from "@/lib/utils";
 import { Avatar, Card, Stat, StatusBadge, EmptyState } from "@/components/ui";
@@ -114,13 +114,27 @@ export default async function DashboardPage() {
                 <Avatar name={m.name} size="sm" />
                 <div className="min-w-0 flex-1">
                   <div className="truncate text-sm font-medium">{m.name}</div>
-                  <div className="truncate text-[11px] text-neutral-400">{m.roleTitle}</div>
+                  <div className="truncate text-[11px] text-neutral-500">{m.roleTitle}</div>
                 </div>
-                <span title="Morning standup">
-                  <Sun className={m.morning ? "h-4 w-4 text-amber-500" : "h-4 w-4 text-neutral-200"} />
+                <span
+                  title={m.morning ? "Morning standup posted" : "Morning standup not posted"}
+                  aria-label={m.morning ? "Morning standup posted" : "Morning standup not posted"}
+                >
+                  {m.morning ? (
+                    <CheckCircle2 className="h-4 w-4 text-emerald-600" />
+                  ) : (
+                    <Circle className="h-4 w-4 text-neutral-300" />
+                  )}
                 </span>
-                <span title="Evening standup">
-                  <Moon className={m.evening ? "h-4 w-4 text-indigo-500" : "h-4 w-4 text-neutral-200"} />
+                <span
+                  title={m.evening ? "Evening standup posted" : "Evening standup not posted"}
+                  aria-label={m.evening ? "Evening standup posted" : "Evening standup not posted"}
+                >
+                  {m.evening ? (
+                    <CheckCircle2 className="h-4 w-4 text-emerald-600" />
+                  ) : (
+                    <Circle className="h-4 w-4 text-neutral-300" />
+                  )}
                 </span>
               </div>
             ))}
@@ -189,7 +203,7 @@ export default async function DashboardPage() {
                   {a.viaAi ? (
                     <span className="ml-1 rounded bg-brand-50 px-1 py-0.5 text-[10px] font-medium text-brand-600">AI</span>
                   ) : null}
-                  <div className="text-[10px] text-neutral-400">
+                  <div className="text-[10px] text-neutral-500">
                     {new Date(a.createdAt).toLocaleString("en-US", { month: "short", day: "numeric", hour: "numeric", minute: "2-digit" })}
                   </div>
                 </li>
