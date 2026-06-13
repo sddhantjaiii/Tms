@@ -6,12 +6,27 @@ from sqlalchemy.orm import Session, joinedload
 from app.core.deps import get_current_user, get_db
 from app.core.rbac import can_manage
 from app.db.models import BadgeAward, CompanyValue, User
+from app.services import notify
 from app.services.audit import log_audit
 from app.services.recognition import (
     award_out, create_award, decide_award, leaderboard,
 )
 
 router = APIRouter(prefix="/api", tags=["badges"])
+
+
+def _post_recognition(a: BadgeAward) -> None:
+    """Announce an issued + public award to whichever chat webhooks are
+    configured. Best-effort — never raises into the request."""
+    if not (a.status == "issued" and a.visibility == "public"):
+        return
+    try:
+        notify.post_recognition(
+            f"{a.from_user.name} recognized {a.to_user.name} "
+            f"with a {a.value.label} badge \U0001F389"
+        )
+    except Exception:
+        pass
 
 
 class AwardIn(BaseModel):
@@ -37,6 +52,7 @@ def give_award(body: AwardIn, db: Session = Depends(get_db),
     a = create_award(db, me, body.toUserId, value, note, body.visibility)
     log_audit(db, actor=me, action="badge.award", entity="badge_award",
               entity_id=str(a.id), detail={"status": a.status})
+    _post_recognition(a)
     return award_out(a)
 
 
@@ -90,6 +106,8 @@ def decide(award_id: uuid.UUID, body: AwardDecision, db: Session = Depends(get_d
     log_audit(db, actor=me,
               action="badge.approve" if body.approve else "badge.reject",
               entity="badge_award", entity_id=str(a.id))
+    if body.approve:
+        _post_recognition(a)
     return {"ok": True}
 
 

@@ -9,6 +9,7 @@ import { TaskList, AddTaskForm } from "@/components/task-table";
 import { MonthNav } from "@/components/month-nav";
 import type { ApiUser, ApiTask, ApiReview, ApiStandup, ApiNote, ApiAward, ApiFeedback } from "@/lib/types";
 import { NotesPanel } from "@/components/notes-panel";
+import { ReviewDraftButton } from "@/components/review-draft-button";
 
 export default async function MemberPage({
   params,
@@ -139,6 +140,7 @@ export default async function MemberPage({
               <div className="flex items-end">
                 <button className="btn-primary w-full">Save review</button>
               </div>
+              <ReviewDraftButton userId={id} month={month} />
             </form>
           ) : review ? (
             <div className="grid grid-cols-2 gap-4 text-sm sm:grid-cols-4">

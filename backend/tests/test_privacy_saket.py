@@ -677,3 +677,105 @@ def test_paste_unify_preserves_the_manager_gate(client, seeded, db, monkeypatch)
                             "meetingDate": "2026-06-12", "subject": "Standup"},
                       files={"file": ("e.txt", b"")})
     assert res.status_code == 403
+
+
+# ---------------------------------------------------------------------------
+# Phase 6B — Integrations & AI extensions (review drafts, push, recognition)
+# ---------------------------------------------------------------------------
+
+
+@pytest.fixture
+def echo_draft(monkeypatch):
+    """Patch the review-draft agent so the returned remarks/rationale ARE the
+    gathered context_md — lets a test inspect EXACTLY what was rolled into the
+    draft (so a foreign note leaking into the context is caught even though the
+    real agent would have paraphrased it away). No AWS is touched."""
+    from app.agents.review_draft import ReviewDraft
+    seen: dict = {}
+
+    def fake(context_md: str):
+        seen["context_md"] = context_md
+        return ReviewDraft(remarks=context_md, suggestedScore=None,
+                           rationale=context_md)
+
+    # the router imports draft_review into its own namespace
+    monkeypatch.setattr("app.api.review_draft.draft_review", fake)
+    return seen
+
+
+def test_saket_cannot_draft_a_review_for_anyone(client, seeded, db, monkeypatch):
+    """Saket manages no one: POST /api/reviews/draft is 403 for every target —
+    a peer (shivam), his manager (siddhant), and even himself — and the agent is
+    never reached (the manager gate fires first)."""
+    monkeypatch.setattr(
+        "app.api.review_draft.draft_review",
+        lambda *a, **k: (_ for _ in ()).throw(
+            AssertionError("draft_review must not run for a non-manager")))
+    login(client, "saket")
+    for target in ("shivam", "siddhant", "saket"):
+        res = client.post(
+            f"/api/reviews/draft?userId={seeded[target].id}&month=2026-06-01")
+        assert res.status_code == 403, target
+
+
+def test_review_draft_includes_only_the_drafters_own_notes(
+        client, seeded, db, echo_draft):
+    """Siddhant drafts shivam's review. His OWN private note about shivam is rolled
+    into the context, but a note authored by someone ELSE about shivam — even one
+    shared up the chain and therefore visible to siddhant via the notes surface —
+    never enters the draft context. Only me-authored notes ever reach the agent."""
+    from app.db.models import PrivateNote
+    from app.services.notes import visible_notes_about
+    from datetime import date
+    mine = "MGR-OWN-NOTE-ABOUT-SHIVAM-OK-TO-USE"
+    foreign = "FOREIGN-AUTHOR-NOTE-ABOUT-SHIVAM-LEAK-PROBE"
+    # siddhant's OWN note about shivam — must enter the draft
+    db.add(PrivateNote(author_id=seeded["siddhant"].id, subject_id=seeded["shivam"].id,
+                       body=mine, note_date=date(2026, 6, 13)))
+    # a note shivam authored about himself, shared up to his manager siddhant:
+    # this IS surfaced to siddhant by visible_notes_about (author reports to me,
+    # shared, subject != me) — yet it is NOT me-authored and must be filtered out.
+    db.add(PrivateNote(author_id=seeded["shivam"].id, subject_id=seeded["shivam"].id,
+                       body=foreign, note_date=date(2026, 6, 13),
+                       shared_with_manager=True))
+    db.flush()
+    # sanity: the foreign note really is visible to siddhant via the notes surface,
+    # so the only thing keeping it out of the draft is the me-authored filter.
+    surfaced = {n.body for n in visible_notes_about(db, seeded["siddhant"], seeded["shivam"].id)}
+    assert foreign in surfaced and mine in surfaced
+
+    login(client, "siddhant")
+    r = client.post(f"/api/reviews/draft?userId={seeded['shivam'].id}&month=2026-06-01")
+    assert r.status_code == 200, r.text
+    ctx = echo_draft["context_md"]
+    assert mine in ctx            # the manager's own note is fair game
+    assert foreign not in ctx     # a foreign author's note never enters the draft
+    body = r.json()
+    assert foreign not in body["remarks"] and foreign not in body["rationale"]
+    # the foreign note is never cited as evidence either
+    assert all(foreign not in str(e) for e in body["evidence"])
+
+
+def test_saket_cannot_send_test_notification(client, seeded):
+    """POST /api/notify/test is admin-only — saket (non-admin) is 403, so a
+    report can never trigger an outbound email/webhook from the box."""
+    login(client, "saket")
+    assert client.post("/api/notify/test").status_code == 403
+
+
+def test_recognition_posting_only_fires_on_issued_public(
+        client, seeded, db, monkeypatch):
+    """Recognition posting is gated to issued + public: a private award between
+    siddhant and shivam fires NO recognition post (re-asserted here as a release
+    gate so no private recognition ever leaks to a chat channel)."""
+    import app.services.notify as notify
+    calls: list[str] = []
+    monkeypatch.setattr(notify, "post_recognition", lambda summary: calls.append(summary))
+    vals = seed_values(db)
+    login(client, "siddhant")  # manages shivam → award auto-issues
+    r = client.post("/api/awards", json={
+        "toUserId": str(seeded["shivam"].id), "valueId": str(vals["velocity"].id),
+        "visibility": "private"})
+    assert r.status_code == 200, r.text
+    assert r.json()["status"] == "issued"
+    assert calls == []  # issued but private → never announced
