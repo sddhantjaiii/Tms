@@ -1,5 +1,6 @@
 import { Trophy } from "lucide-react";
 import { Avatar, EmptyState } from "@/components/ui";
+import { ValueIcon } from "@/components/value-icon";
 import type { ApiLeaderboardRow, ApiValue } from "@/lib/types";
 
 export function Leaderboard({
@@ -47,7 +48,7 @@ export function Leaderboard({
                   if (!v) return null;
                   return (
                     <span key={key} className={`bdg ${v.colorClass}`}>
-                      <i className={`ti ${v.icon}`} /> {v.label} · {n}
+                      <ValueIcon icon={v.icon} /> {v.label} · {n}
                     </span>
                   );
                 })}

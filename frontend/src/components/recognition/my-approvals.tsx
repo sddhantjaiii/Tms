@@ -1,6 +1,7 @@
 import { dateLabel } from "@/lib/utils";
 import { decideAward } from "@/app/recognition-actions";
 import { Avatar, EmptyState } from "@/components/ui";
+import { ValueIcon } from "@/components/value-icon";
 import type { ApiAward } from "@/lib/types";
 
 export function MyApprovals({ pending }: { pending: ApiAward[] }) {
@@ -20,7 +21,7 @@ export function MyApprovals({ pending }: { pending: ApiAward[] }) {
                 <span className="text-neutral-400">wants to recognize</span>
                 <span className="font-medium">{a.toUserName}</span>
                 <span className={`bdg ${a.valueColorClass}`}>
-                  <i className={`ti ${a.valueIcon}`} /> {a.valueLabel}
+                  <ValueIcon icon={a.valueIcon} /> {a.valueLabel}
                 </span>
               </div>
               {a.note ? <p className="mt-1 text-sm text-neutral-600">{a.note}</p> : null}

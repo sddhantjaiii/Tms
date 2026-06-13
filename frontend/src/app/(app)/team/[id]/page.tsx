@@ -10,6 +10,7 @@ import { MonthNav } from "@/components/month-nav";
 import type { ApiUser, ApiTask, ApiReview, ApiStandup, ApiNote, ApiAward, ApiFeedback } from "@/lib/types";
 import { NotesPanel } from "@/components/notes-panel";
 import { ReviewDraftButton } from "@/components/review-draft-button";
+import { ValueIcon } from "@/components/value-icon";
 
 export default async function MemberPage({
   params,
@@ -180,7 +181,7 @@ export default async function MemberPage({
             <div className="flex flex-wrap gap-2">
               {badgeStrip.map((b) => (
                 <span key={b.value.valueKey} className={`bdg ${b.value.valueColorClass} inline-flex items-center gap-1.5`}>
-                  <i className={`ti ${b.value.valueIcon}`} aria-hidden />
+                  <ValueIcon icon={b.value.valueIcon} />
                   {b.value.valueLabel}
                   <span className="ml-0.5 rounded-full bg-black/10 px-1.5 text-[11px] font-semibold tabular-nums">{b.count}</span>
                 </span>
