@@ -60,6 +60,19 @@ def nightly_utilization() -> None:
         db.close()
 
 
+def _push_brief(recipient, brief) -> None:
+    """Best-effort email delivery of a generated brief. No-op unless SMTP is
+    configured and the recipient has an email — errors are swallowed so a flaky
+    mail server can never break the scheduled run."""
+    from app.services import notify
+    if not (notify.status()["email"] and recipient.email):
+        return
+    try:
+        notify.send_email(recipient.email, "Your Pulse brief", brief.content_md)
+    except Exception:
+        pass
+
+
 def morning_briefs() -> None:
     """08:00 — generate each active user's morning brief."""
     from app.services.dates import today_key
@@ -69,8 +82,9 @@ def morning_briefs() -> None:
         day = today_key()
         for u in _active_users(db):
             try:
-                generate_brief(db, u, day, "morning")
+                brief = generate_brief(db, u, day, "morning")
                 db.commit()
+                _push_brief(u, brief)
             except Exception:
                 db.rollback()
     finally:
@@ -86,8 +100,9 @@ def evening_briefs() -> None:
         day = today_key()
         for u in _active_users(db):
             try:
-                generate_brief(db, u, day, "evening")
+                brief = generate_brief(db, u, day, "evening")
                 db.commit()
+                _push_brief(u, brief)
             except Exception:
                 db.rollback()
     finally:
